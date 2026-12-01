@@ -6,7 +6,7 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 ## Download and install
 
-Use the distributed **LMUGPT-Setup-0.4.0.exe**. Public GitHub releases and Marketplace listing are pending; the [planned release location](https://github.com/DerpAKA696void/LMUGPT/releases/latest) is not yet a verified download destination. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Use the distributed **LMUGPT-Setup-0.5.0.exe**. Public GitHub releases and Marketplace listing are pending; the [planned release location](https://github.com/DerpAKA696void/LMUGPT/releases/latest) is not yet a verified download destination. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
@@ -30,9 +30,9 @@ Antigravity updates may require reinstalling the integration. Supported models a
 
 ## Development
 
-App source: app/. Plugin entry: sidecars/panel/. Run `node --test app/test.mjs app/metrics.test.mjs app/settings-guide.test.mjs`. For a local Windows bridge run `node app/server.mjs`; installation is required for native model integration. Build instructions are in BUILD.md.
+App source: app/. Plugin entry: sidecars/panel/. Run `npm test --prefix app`. For a local Windows bridge run `node app/server.mjs`; installation is required for native model integration. Build instructions are in BUILD.md.
 
-18 protocol, settings, model guidance and metrics tests pass; 12 native context-help tests pass. The previous integration smoke test in Antigravity returned BRIDGE_NATIVE_OK using GPT-6.2-Sol with medium effort. A 0.4 panel test returned BRIDGE_OK and the service explicitly reported medium effort, matching the requested setting. This verifies request routing and service acknowledgment, not a comparative quality or speed benchmark.
+22 bridge, panel and language tests pass; 34 native context-help and language IPC tests pass. The previous integration smoke test in Antigravity returned BRIDGE_NATIVE_OK using GPT-6.2-Sol with medium effort. A 0.4 panel test returned BRIDGE_OK and the service explicitly reported medium effort, matching the requested setting. This verifies request routing and service acknowledgment, not a comparative quality or speed benchmark.
 
 ## Credits
 
@@ -45,3 +45,9 @@ References: [OpenAI SIWC](https://developers.openai.com/siwc/token-sharing-open-
 The compact panel separates model settings from request diagnostics. Unsaved changes remain per-model while switching within the page; they are not kept after reload. Question-mark help supports click and keyboard use. The native composer question mark shows a model-specific guide for subscription models while preserving context estimates.
 
 The 0.4 web panel was checked at desktop and 390-pixel viewport widths without horizontal overflow. Model switching preserved unsaved drafts, restoring settings worked, and question-mark help opened with Enter and closed with Escape.
+
+## Languages 0.5
+
+The panel and native model-help popup support English, Traditional Chinese, and Simplified Chinese. Automatic mode follows the browser/system language preferences and falls back to English when none is supported. Script tags take precedence over regions: zh-Hant uses Traditional Chinese, zh-Hans uses Simplified Chinese; Taiwan, Hong Kong, and Macao use Traditional, while mainland China, Singapore, and plain zh use Simplified.
+
+The panel's language selector saves your choice on this Windows account. The native help popup picks up the same choice; changing languages preserves model drafts and does not alter inference settings. New model-picker labels use the chosen language the next time you synchronize models. Unknown model descriptions are retained from the account catalog. Installer headings follow Windows display language; technical installation logs remain in their original language.

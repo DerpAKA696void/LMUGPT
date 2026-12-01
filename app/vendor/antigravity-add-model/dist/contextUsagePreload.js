@@ -35,31 +35,99 @@ window.addEventListener('DOMContentLoaded', () => {
     };
     const text = (element) => (element.textContent || '').replace(/[▾▲▼◂▸◀▶]/g, '').replace(/\s+/g, ' ').trim();
     const idFrom = (value) => typeof value === 'string' && uuid.test(value) ? value : undefined;
+    let languagePreference = 'auto';
+    let languagePending = false;
+    let languageAt = 0;
+    const translations = {
+        modelHelp: ['Model help', '模型說明', '模型说明'], close: ['Close model help', '關閉模型說明', '关闭模型说明'],
+        clickHelp: ['Click for model guidance, reasoning settings and context estimates.', '點擊查看模型用途、思考強度與上下文估算。', '点击查看模型用途、思考强度与上下文估算。'],
+        source: ['Model positioning follows the account catalog. LMUGPT recommendations are editorial guidance, not performance rankings.', '模型定位依帳號清單整理；選用建議為 LMUGPT 編輯建議，不代表效能排名。', '模型定位按账号列表整理；选用建议为 LMUGPT 编辑建议，不代表性能排名。'],
+        reasoningTitle: ['Reasoning and response speed', '思考強度與回應速度', '思考强度与响应速度'],
+        reasoning: ['Adjust and save in top-right Plugins → LMUGPT. Changes apply to the next request for this model. More reasoning may increase time and usage without guaranteeing a better answer. Fast service can fall back to standard; check the actual tier in the panel.', '在右上角 Plugins → LMUGPT 調整並儲存；下一次該模型請求生效。較高思考強度可能增加時間與用量，不保證答案更好。快速服務也可能回退標準，請看面板的實際回報。', '在右上角 Plugins → LMUGPT 调整并保存；下一次该模型请求生效。较高思考强度可能增加时间与用量，不保证答案更好。快速服务也可能回退标准，请看面板的实际返回结果。'],
+        contextTitle: ['Context and subscription usage', '上下文與訂閱用量', '上下文与订阅用量'],
+        subscription: ['A context estimate is not your remaining ChatGPT allowance. Requests use your own authorized subscription; model availability and usage limits depend on your account.', '上下文估算不是 ChatGPT 訂閱剩餘額度。這裡使用你自己授權的訂閱；可用模型與用量限制以帳號為準。', '上下文估算不是 ChatGPT 订阅剩余额度。这里使用你自己授权的订阅；可用模型与用量限制以账号为准。'],
+        count: ['Visible transcript: approximately {n} tokens', '可見對話約 {n} tokens', '可见对话约 {n} tokens'],
+        unavailable: ['Visible transcript usage is unavailable', '目前無法估算可見對話用量', '目前无法估算可见对话用量'],
+        limit: ['; context limit: {n} tokens ({source})', '；上下文上限 {n} tokens（{source}）', '；上下文上限 {n} tokens（{source}）'],
+        noLimit: ['; context limit is not yet available', '；上下文上限尚未取得', '；上下文上限尚未取得'],
+        configured: ['model configuration', '模型設定', '模型设置'], catalog: ['public catalog', '公開模型目錄', '公开模型目录'],
+        estimate: ['. Estimates exclude hidden prompts, tool definitions and images; actual usage may be higher.', '。估算不含隱藏提示、工具定義與圖片，實際用量可能更高。', '。估算不含隐藏提示、工具定义与图片，实际用量可能更高。'],
+        unknown: ['A GPT model authorized for your current ChatGPT account.', '使用目前 ChatGPT 帳號授權的 GPT 模型。', '使用当前 ChatGPT 账号授权的 GPT 模型。'],
+        adviceUnknown: ['Start with a short, verifiable task; available capabilities depend on your account catalog.', '先用短小、可驗證的任務確認效果；可用能力以帳號模型清單為準。', '先用简短、可验证的任务确认效果；可用能力以账号模型列表为准。'],
+        sol: ['A fast model for everyday coding and general work.', '快速的日常程式開發與一般工作模型。', '快速的日常编程与一般工作模型。'],
+        astra: ['Designed for complex coding and professional work.', '針對複雜程式開發與專業工作設計的模型。', '面向复杂编程与专业工作的模型。'],
+        terra: ['An efficient model for visual understanding and computer use.', '擅長視覺理解與電腦操作的高效率模型。', '擅长视觉理解与电脑操作的高效率模型。'],
+        previousSol: ['A previous-generation model for coding and everyday work.', '前一代程式開發與一般工作模型。', '前一代编程与一般工作模型。'],
+        previousAstra: ['A previous-generation model for complex coding and professional work.', '前一代複雜程式開發與專業工作模型。', '前一代复杂编程与专业工作模型。'],
+        legacySol: ['An older model for coding and everyday work.', '較早版本的程式開發與一般工作模型。', '较早版本的编程与一般工作模型。'],
+        luna: ['A fast model for simpler tasks.', '適合較簡單任務的快速模型。', '适合较简单任务的快速模型。'],
+        legacyTerra: ['An older, balanced model for agentic coding.', '較早版本、兼顧能力與效率的代理程式開發模型。', '较早版本、兼顾能力与效率的智能体编程模型。'],
+        legacyLuna: ['An older, fast model for simpler tasks.', '較早版本、適合簡單任務的快速模型。', '较早版本、适合简单任务的快速模型。'],
+        adviceAstra: ['Suggested for architecture trade-offs, complex debugging and multiple constraints. Include tests and acceptance criteria.', '建議用於架構取捨、複雜除錯、多重約束；附上測試與驗收條件。', '建议用于架构取舍、复杂调试、多重约束；附上测试与验收条件。'],
+        adviceVision: ['Suggested for screenshot analysis and interface planning. Provide clear images; computer actions still require Antigravity tools and permissions.', '建議用於截圖分析與介面操作規劃；提供清楚畫面，工具操作仍需 Antigravity 權限。', '建议用于截图分析与界面操作规划；提供清晰画面，工具操作仍需 Antigravity 权限。'],
+        adviceLuna: ['Suggested for short questions, summaries and small code changes. Start with low reasoning effort.', '建議用於短問答、摘要與簡單改碼；可先從低思考強度開始。', '建议用于简短问答、摘要与简单改码；可先从低思考强度开始。'],
+        adviceTerra: ['Suggested for multi-step coding. Provide a clear objective and repeatable acceptance checks.', '建議用於多步驟程式開發；提供明確目標與可重播的驗收方式。', '建议用于多步骤编程；提供明确目标与可重复的验收方式。'],
+        adviceSol: ['Suggested for everyday coding, explanations and debugging. Include errors, examples and the expected result.', '建議用於日常開發、程式解說與一般除錯；提供錯誤訊息、範例和預期結果。', '建议用于日常开发、代码讲解与一般调试；提供错误信息、示例和预期结果。'],
+    };
+    function locale() {
+        if (['en', 'zh-TW', 'zh-CN'].includes(languagePreference))
+            return languagePreference;
+        const languages = Array.from(navigator.languages || []).filter(Boolean);
+        if (!languages.length)
+            languages.push(document.documentElement.lang || 'en');
+        for (const value of languages) {
+            const language = value.toLowerCase().replace(/_/g, '-');
+            if (/^zh(?:-|$)/.test(language)) {
+                if (/^zh-hant(?:-|$)/.test(language))
+                    return 'zh-TW';
+                if (/^zh-hans(?:-|$)/.test(language))
+                    return 'zh-CN';
+                return /(?:^|-)(tw|hk|mo)(?:-|$)/.test(language) ? 'zh-TW' : 'zh-CN';
+            }
+            if (/^en(?:-|$)/.test(language))
+                return 'en';
+        }
+        return 'en';
+    }
+    const t = (key) => translations[key][locale() === 'en' ? 0 : locale() === 'zh-TW' ? 1 : 2];
+    async function refreshLanguage(force) {
+        if (languagePending || (!force && Date.now() - languageAt < 3000))
+            return;
+        languagePending = true;
+        languageAt = Date.now();
+        try {
+            const value = await electron_1.ipcRenderer.invoke('lmugpt:get-language');
+            if (stopped)
+                return;
+            languagePreference = typeof value === 'string' && ['auto', 'en', 'zh-TW', 'zh-CN'].includes(value) ? value : 'auto';
+        }
+        catch {
+            languagePreference = 'auto';
+        }
+        finally {
+            languagePending = false;
+            if (!stopped) {
+                for (const state of states.values())
+                    render(state);
+                positionHelp();
+            }
+        }
+    }
     function modelGuide(name) {
-        if (!/ChatGPT\s*訂閱|models\/chatgpt-plan-/i.test(name))
+        if (!/ChatGPT\s*(?:訂閱|订阅|subscription)|models\/chatgpt-plan-/i.test(name))
             return undefined;
         const match = name.match(/gpt[- ](\d+(?:\.\d+)?)[- ](sol|astra|terra|luna)/i);
         if (!match)
-            return { summary: '使用目前 ChatGPT 帳號授權的 GPT 模型。', advice: '先用短小、可驗證的任務確認效果；可用能力以帳號模型清單為準。' };
+            return { summary: t('unknown'), advice: t('adviceUnknown') };
         const slug = `gpt-${match[1]}-${match[2].toLowerCase()}`;
         const summaries = {
-            'gpt-6.2-sol': '快速的日常程式開發與一般工作模型。',
-            'gpt-6.2-astra': '針對複雜程式開發與專業工作設計的模型。',
-            'gpt-6.1-terra': '擅長視覺理解與電腦操作的高效率模型。',
-            'gpt-6.1-sol': '前一代程式開發與一般工作模型。',
-            'gpt-6-astra': '前一代複雜程式開發與專業工作模型。',
-            'gpt-6-sol': '較早版本的程式開發與一般工作模型。',
-            'gpt-6-luna': '適合較簡單任務的快速模型。',
-            'gpt-5.6-sol': '較早版本的程式開發與一般工作模型。',
-            'gpt-5.6-terra': '較早版本、兼顧能力與效率的代理程式開發模型。',
-            'gpt-5.6-luna': '較早版本、適合簡單任務的快速模型。',
+            'gpt-6.2-sol': 'sol', 'gpt-6.2-astra': 'astra', 'gpt-6.1-terra': 'terra', 'gpt-6.1-sol': 'previousSol',
+            'gpt-6-astra': 'previousAstra', 'gpt-6-sol': 'legacySol', 'gpt-6-luna': 'luna', 'gpt-5.6-sol': 'legacySol',
+            'gpt-5.6-terra': 'legacyTerra', 'gpt-5.6-luna': 'legacyLuna',
         };
-        const advice = match[2].toLowerCase() === 'astra' ? '建議用於架構取捨、複雜除錯、多重約束；附上測試與驗收條件。'
-            : slug === 'gpt-6.1-terra' ? '建議用於截圖分析與介面操作規劃；提供清楚畫面，工具操作仍需 Antigravity 權限。'
-                : match[2].toLowerCase() === 'luna' ? '建議用於短問答、摘要與簡單改碼；可先從低思考強度開始。'
-                    : match[2].toLowerCase() === 'terra' ? '建議用於多步驟程式開發；提供明確目標與可重播的驗收方式。'
-                        : '建議用於日常開發、程式解說與一般除錯；提供錯誤訊息、範例和預期結果。';
-        return { summary: summaries[slug] || '使用目前 ChatGPT 帳號授權的 GPT 模型。', advice };
+        const advice = match[2].toLowerCase() === 'astra' ? 'adviceAstra' : slug === 'gpt-6.1-terra' ? 'adviceVision'
+            : match[2].toLowerCase() === 'luna' ? 'adviceLuna' : match[2].toLowerCase() === 'terra' ? 'adviceTerra' : 'adviceSol';
+        return { summary: t(summaries[slug] || 'unknown'), advice: t(advice) };
     }
     function closeHelp(restoreFocus = false) {
         if (!help)
@@ -75,9 +143,9 @@ window.addEventListener('DOMContentLoaded', () => {
     function helpContext(state) {
         const { usage } = state;
         const count = usage?.source === 'estimated' && typeof usage.currentTokens === 'number' && Number.isFinite(usage.currentTokens)
-            ? `可見對話約 ${usage.currentTokens.toLocaleString('zh-TW')} tokens` : '目前無法估算可見對話用量';
-        const limit = usage?.maxTokens ? `；上下文上限 ${usage.maxTokens.toLocaleString('zh-TW')} tokens（${usage.limitSource === 'configured' ? '模型設定' : '公開模型目錄'}）` : '；上下文上限尚未取得';
-        return `${count}${limit}。估算不含隱藏提示、工具定義與圖片，實際用量可能更高。`;
+            ? t('count').replace('{n}', usage.currentTokens.toLocaleString(locale())) : t('unavailable');
+        const limit = usage?.maxTokens ? t('limit').replace('{n}', usage.maxTokens.toLocaleString(locale())).replace('{source}', t(usage.limitSource === 'configured' ? 'configured' : 'catalog')) : t('noLimit');
+        return count + limit + t('estimate');
     }
     function positionHelp() {
         if (!help)
@@ -109,7 +177,7 @@ window.addEventListener('DOMContentLoaded', () => {
         panel.dataset.lmugptModelHelp = '';
         panel.id = `lmugpt-model-help-${++helpId}`;
         panel.setAttribute('role', 'dialog');
-        panel.setAttribute('aria-label', `${state.target.modelName} 模型說明`);
+        panel.setAttribute('aria-label', `${state.target.modelName} ${t('modelHelp')}`);
         panel.style.cssText = 'position:fixed;z-index:2147483000;box-sizing:border-box;width:380px;max-width:calc(100vw - 24px);max-height:min(520px,calc(100vh - 24px));overflow:auto;overscroll-behavior:contain;padding:16px;background:#171a22;color:#e9edf7;border:1px solid #3c465b;border-radius:16px;box-shadow:0 16px 60px #0009;font:14px/1.55 system-ui,sans-serif;text-align:left;';
         const header = document.createElement('div');
         header.style.cssText = 'position:sticky;top:0;z-index:1;background:#171a22;display:flex;align-items:start;gap:12px;justify-content:space-between;padding-bottom:8px';
@@ -119,20 +187,40 @@ window.addEventListener('DOMContentLoaded', () => {
         const close = document.createElement('button');
         close.type = 'button';
         close.textContent = '×';
-        close.setAttribute('aria-label', '關閉模型說明');
+        close.setAttribute('aria-label', t('close'));
         close.style.cssText = 'border:1px solid #46516a;border-radius:8px;background:#252b39;color:#e9edf7;font-size:20px;line-height:24px;width:30px;cursor:pointer;flex:none';
         close.addEventListener('click', () => closeHelp(true));
         header.append(title, close);
         panel.append(header);
         const paragraph = (content, muted = false) => { const p = document.createElement('p'); p.textContent = content; p.style.cssText = `margin:12px 0 0;color:${muted ? '#a5afc3' : '#e0e5ef'}`; panel.append(p); return p; };
-        paragraph(guide.summary);
-        paragraph(guide.advice);
-        paragraph('模型定位依帳號清單整理；選用建議為 LMUGPT 編輯建議，不代表效能排名。', true);
-        const section = (label, content) => { const h = document.createElement('h3'); h.textContent = label; h.style.cssText = 'margin:18px 0 0;padding-top:14px;border-top:1px solid #303849;font-size:13px;color:#a9bbf4'; panel.append(h); return paragraph(content, true); };
-        section('思考強度與回應速度', '在右上角 Plugins → LMUGPT 調整並儲存；下一次該模型請求生效。較高思考強度可能增加時間與用量，不保證答案更好。快速服務也可能回退標準，請看面板的實際回報。');
-        const context = section('上下文與訂閱用量', helpContext(state));
-        paragraph('上下文估算不是 ChatGPT 訂閱剩餘額度。這裡使用你自己授權的訂閱；可用模型與用量限制以帳號為準。', true);
-        help = { state, panel, context, key: state.target.key };
+        const summary = paragraph(guide.summary);
+        const advice = paragraph(guide.advice);
+        const source = paragraph(t('source'), true);
+        const section = (label, content) => { const h = document.createElement('h3'); h.textContent = label; h.style.cssText = 'margin:18px 0 0;padding-top:14px;border-top:1px solid #303849;font-size:13px;color:#a9bbf4'; panel.append(h); return { heading: h, content: paragraph(content, true) }; };
+        const reasoning = section(t('reasoningTitle'), t('reasoning'));
+        const contextSection = section(t('contextTitle'), helpContext(state));
+        const context = contextSection.content;
+        const subscription = paragraph(t('subscription'), true);
+        const update = () => {
+            const currentGuide = modelGuide(state.target.modelName);
+            if (!currentGuide)
+                return;
+            const setText = (node, value) => { if (node.textContent !== value)
+                node.textContent = value; };
+            panel.lang = locale();
+            panel.setAttribute('aria-label', `${state.target.modelName} ${t('modelHelp')}`);
+            close.setAttribute('aria-label', t('close'));
+            setText(summary, currentGuide.summary);
+            setText(advice, currentGuide.advice);
+            setText(source, t('source'));
+            setText(reasoning.heading, t('reasoningTitle'));
+            setText(reasoning.content, t('reasoning'));
+            setText(contextSection.heading, t('contextTitle'));
+            setText(context, helpContext(state));
+            setText(subscription, t('subscription'));
+        };
+        help = { state, panel, context, key: state.target.key, update };
+        update();
         document.body.append(panel);
         state.ring.setAttribute('aria-expanded', 'true');
         state.ring.setAttribute('aria-controls', panel.id);
@@ -244,14 +332,14 @@ window.addEventListener('DOMContentLoaded', () => {
         if (help?.state === state) {
             if (help.key !== target.key || !guide)
                 closeHelp();
-            else if (help.context.textContent !== helpContext(state))
-                help.context.textContent = helpContext(state);
+            else
+                help.update();
         }
         if (guide) {
             ring.setAttribute('aria-haspopup', 'dialog');
             if (!ring.hasAttribute('aria-expanded'))
                 ring.setAttribute('aria-expanded', 'false');
-            description = `${target.modelName}：${guide.summary} 點擊查看模型用途、思考強度與上下文估算。\n${description}`;
+            description = `${target.modelName}: ${guide.summary} ${t('clickHelp')}\n${helpContext(state)}`;
         }
         else {
             ring.removeAttribute('aria-haspopup');
@@ -341,6 +429,7 @@ window.addEventListener('DOMContentLoaded', () => {
     function refresh(force = false) {
         if (stopped)
             return;
+        void refreshLanguage(force);
         if (!namesPending && Date.now() - namesAt > 30000) {
             namesAt = Date.now();
             namesPending = true;
@@ -418,6 +507,7 @@ window.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('focus', focus);
     window.addEventListener('popstate', route);
     window.addEventListener('hashchange', route);
+    window.addEventListener('languagechange', focus);
     const dismissHelp = (event) => { if (help && event.target instanceof Node && !help.panel.contains(event.target) && !help.state.ring.contains(event.target))
         closeHelp(); };
     const helpKeyboard = (event) => { if (event.key === 'Escape' && help) {
@@ -442,6 +532,7 @@ window.addEventListener('DOMContentLoaded', () => {
         window.removeEventListener('focus', focus);
         window.removeEventListener('popstate', route);
         window.removeEventListener('hashchange', route);
+        window.removeEventListener('languagechange', focus);
         document.removeEventListener('mousedown', dismissHelp);
         document.removeEventListener('keydown', helpKeyboard, true);
         window.removeEventListener('resize', positionHelp);

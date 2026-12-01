@@ -33,13 +33,27 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.readLmugptLanguage = readLmugptLanguage;
 exports.registerCustomModelHandlers = registerCustomModelHandlers;
 /** Addon-owned channels only; vendor desktop APIs are left intact. */
 const electron_1 = require("electron");
 const path = __importStar(require("node:path"));
+const fs = __importStar(require("node:fs"));
 const cryptoStore = __importStar(require("./cryptoStore"));
 const modelManagement_1 = require("./modelManagement");
 const modelActions_1 = require("./modelActions");
+/** LMUGPT: expose only the language enum, never the preferences file or credentials. */
+function readLmugptLanguage() {
+    if (!process.env.LOCALAPPDATA)
+        return 'auto';
+    try {
+        const value = JSON.parse(fs.readFileSync(path.join(process.env.LOCALAPPDATA, 'AntigravityGptBridge', 'preferences.json'), 'utf8')).language;
+        return ['auto', 'en', 'zh-TW', 'zh-CN'].includes(value) ? value : 'auto';
+    }
+    catch {
+        return 'auto';
+    }
+}
 function registerCustomModelHandlers() {
     const manager = (0, modelManagement_1.createModelManager)(path.join(electron_1.app.getPath('home'), '.gemini', 'antigravity'), cryptoStore, (url) => electron_1.shell.openExternal(url));
     const handle = (channel, action) => {
@@ -57,5 +71,6 @@ function registerCustomModelHandlers() {
     };
     for (const [channel, action] of Object.entries((0, modelActions_1.createModelActions)(manager)))
         handle(channel, action);
+    handle('lmugpt:get-language', () => readLmugptLanguage());
 }
 //# sourceMappingURL=customIpc.js.map

@@ -19,14 +19,18 @@ afterEach(() => {
     dom.window.close();
   }
 });
-async function fixture(html = composer, route = `/c/${idA}`) {
+async function fixture(html = composer, route = `/c/${idA}`, options: { languages?: string[]; language?: unknown; documentLang?: string } = {}) {
   const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`, {
     url: `https://app.example${route}`, runScripts: 'outside-only', pretendToBeVisual: true,
   });
   windows.push(dom);
+  Object.defineProperty(dom.window.navigator, 'languages', { value: options.languages ?? ['zh-TW'], configurable: true });
+  dom.window.document.documentElement.lang = options.documentLang || '';
+  let language: unknown = options.language ?? 'auto';
   await new Promise<void>((done) => dom.window.addEventListener('DOMContentLoaded', () => done(), { once: true }));
   const requests: { payload: any; resolve: (value: any) => void }[] = [];
   const invoke = vi.fn((channel: string, payload?: unknown) => {
+    if (channel === 'lmugpt:get-language') return Promise.resolve(language);
     if (channel === 'storage:get-custom-models') return Promise.resolve([]);
     if (channel === 'storage:get-chat-context-usage') return new Promise((resolve) => requests.push({ payload, resolve }));
     throw new Error(`Unexpected IPC ${channel}`);
@@ -40,9 +44,57 @@ async function fixture(html = composer, route = `/c/${idA}`) {
   runInContext(preload, dom.getInternalVMContext());
   dom.window.dispatchEvent(new dom.window.Event('DOMContentLoaded'));
   await settle();
-  return { dom, requests, invoke, ring: () => dom.window.document.querySelector<HTMLButtonElement>('[data-agy-context-ring]')! };
+  return { dom, requests, invoke, setLanguage: (value: unknown) => { language = value; }, ring: () => dom.window.document.querySelector<HTMLButtonElement>('[data-agy-context-ring]')! };
 }
 describe('reactive context ring', () => {
+  it.each([
+    { languages: ['en-GB', 'zh-TW'], language: 'auto', documentLang: 'zh-TW', expected: 'Model help' },
+    { languages: ['fr-FR', 'zh-Hant-CN', 'en'], language: 'auto', expected: '模型說明' },
+    { languages: ['zh-Hans-TW', 'en'], language: 'auto', expected: '模型说明' },
+    { languages: ['zh_HK'], language: 'auto', expected: '模型說明' },
+    { languages: ['zh-SG'], language: 'auto', expected: '模型说明' },
+    { languages: ['zh'], language: 'auto', expected: '模型说明' },
+    { languages: ['fr-FR'], language: 'auto', documentLang: 'zh-TW', expected: 'Model help' },
+    { languages: [], language: 'auto', documentLang: 'zh-TW', expected: '模型說明' },
+    { languages: ['en-US'], language: 'zh-CN', expected: '模型说明' },
+    { languages: ['en-US'], language: { token: 'private' }, expected: 'Model help' },
+  ])('localizes native help for $languages / $language', async ({ expected, ...options }) => {
+    const f = await fixture(composer.replace('Exact model', 'GPT-6.2-Sol · ChatGPT subscription'), undefined, options);
+    f.ring().click();
+    const dialog = f.dom.window.document.querySelector('[data-lmugpt-model-help]')!;
+    expect(dialog.getAttribute('aria-label')).toContain(expected);
+    expect(dialog.textContent).not.toContain('private');
+  });
+
+  it('updates an open popup on preference changes without replacing it or losing keyboard focus', async () => {
+    const f = await fixture(composer.replace('Exact model', 'GPT-6.1 Terra · ChatGPT 订阅'));
+    f.ring().click();
+    const dialog = f.dom.window.document.querySelector('[data-lmugpt-model-help]')!;
+    const close = dialog.querySelector('button');
+    expect(f.dom.window.document.activeElement).toBe(close);
+    f.setLanguage('en');
+    f.dom.window.dispatchEvent(new f.dom.window.Event('focus'));
+    await settle();
+    expect(f.dom.window.document.querySelector('[data-lmugpt-model-help]')).toBe(dialog);
+    expect(dialog.textContent).toContain('visual understanding');
+    expect(dialog.textContent).toContain('not your remaining ChatGPT allowance');
+    expect(dialog.getAttribute('lang')).toBe('en');
+    expect(f.ring().title).toContain('Click for model guidance');
+    expect(f.dom.window.document.activeElement).toBe(close);
+    expect(close?.getAttribute('aria-label')).toBe('Close model help');
+  });
+
+  it('recognizes stable model IDs and updates the auto locale on languagechange', async () => {
+    const f = await fixture(composer.replace('Exact model', 'models/chatgpt-plan-gpt-6-luna'));
+    f.ring().click();
+    Object.defineProperty(f.dom.window.navigator, 'languages', { value: ['zh-CN'], configurable: true });
+    f.dom.window.dispatchEvent(new f.dom.window.Event('languagechange'));
+    await settle();
+    const dialog = f.dom.window.document.querySelector('[data-lmugpt-model-help]')!;
+    expect(dialog.textContent).toContain('适合较简单任务');
+    expect(f.ring().title).toContain('点击查看');
+  });
+
   it('keeps the LMUGPT help inside a resized viewport and allows internal scrolling', async () => {
     const f = await fixture(composer.replace('Exact model', 'GPT-6.2-Sol · ChatGPT 訂閱'));
     Object.defineProperty(f.dom.window, 'innerWidth', { value: 800, configurable: true });
@@ -72,7 +124,7 @@ describe('reactive context ring', () => {
     f.requests[0].resolve({ conversationId: idA, source: 'estimated', currentTokens: 1234, maxTokens: 500000, limitSource: 'configured' });
     await settle();
     expect(f.ring().title).toContain('快速的日常程式開發');
-    expect(f.ring().title).toContain('~1,234 tokens');
+    expect(f.ring().title).toContain('可見對話約 1,234 tokens');
     expect(f.ring().getAttribute('aria-haspopup')).toBe('dialog');
     f.ring().click();
     const dialog = f.dom.window.document.querySelector('[data-lmugpt-model-help]')!;

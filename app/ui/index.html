@@ -13,6 +13,7 @@
     <a class="brand" href="./" aria-label="LMUGPT 首頁"><span class="brand-mark" aria-hidden="true">L<span>G</span></span><span class="brand-copy"><strong>LMUGPT</strong><span>Let me use GPT</span></span></a>
     <div class="header-tools"><span id="connection" class="connection" role="status">正在連線</span><button type="button" class="help-button" data-help="quickstart" aria-label="LMUGPT 使用說明" title="使用說明">?</button></div>
   </header>
+  <div class="language-row"><label for="languageSelect">語言</label><div class="language-select-wrap"><select id="languageSelect" aria-label="語言"><option value="auto">自動（跟隨系統）</option><option value="zh-TW">繁體中文</option><option value="zh-CN">简体中文</option><option value="en">English</option></select><span aria-hidden="true"></span></div><span id="languageHint" class="language-hint" role="status"></span></div>
 
   <section id="accountBanner" class="account-banner" aria-label="帳號連線">
     <div class="account-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 12.5 11 14.5 15.5 10M12 3l7 3v5c0 4.5-3 7.8-7 10-4-2.2-7-5.5-7-10V6l7-3Z"/></svg></div>
@@ -81,6 +82,6 @@
 
 <dialog id="helpDialog" class="help-dialog" aria-labelledby="helpTitle"><div class="dialog-heading"><span class="dialog-symbol" aria-hidden="true">?</span><button type="button" id="closeHelp" class="dismiss" aria-label="關閉說明" title="關閉說明">×</button></div><h2 id="helpTitle">使用說明</h2><div id="helpBody" class="help-body"></div><div class="dialog-actions"><button type="button" id="helpDone" class="primary-button">了解</button></div></dialog>
 <script src="/preload.js"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

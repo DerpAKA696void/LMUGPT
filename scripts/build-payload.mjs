@@ -1,7 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';
 const root=process.cwd(),source=path.join(root,'app'),stage=path.join(root,'build/payload');
 fs.mkdirSync(stage,{recursive:true});
-for(const f of ['auth.mjs','server.mjs','protocol.mjs','settings.mjs','launch.mjs','Install.ps1','package.json','ui','plugin'])fs.cpSync(path.join(source,f),path.join(stage,f),{recursive:true});
+for(const f of ['auth.mjs','server.mjs','protocol.mjs','settings.mjs','locales.mjs','launch.mjs','Install.ps1','package.json','ui','plugin'])fs.cpSync(path.join(source,f),path.join(stage,f),{recursive:true});
 const vend='vendor/antigravity-add-model',vsrc=path.join(source,vend),vdest=path.join(stage,vend);
 fs.mkdirSync(vdest,{recursive:true});
 for(const f of ['dist','scripts','package.json','LICENSE','README.md'])fs.cpSync(path.join(vsrc,f),path.join(vdest,f),{recursive:true});
