@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 /** Independent sandbox-safe preload; deployment appends this module beside the settings preload. */
+// LMUGPT modification: subscription-model help popover; original context estimates remain available.
 const electron_1 = require("electron");
 window.addEventListener('DOMContentLoaded', () => {
     const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -9,6 +10,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const triggerSelector = '[data-testid="model-selector-trigger"], button[aria-label*="Select model" i], ' +
         'button[aria-label*="Choose model" i], button[aria-label*="Switch model" i]';
     const states = new Map();
+    let help;
+    let helpId = 0;
     const toolbarParents = new Set();
     const style = document.createElement('style');
     style.textContent = '[data-agy-context-toolbar]:has(> [data-agy-context-ring]){display:inline-flex!important;align-items:center;gap:2px;max-width:100%}' +
@@ -32,6 +35,110 @@ window.addEventListener('DOMContentLoaded', () => {
     };
     const text = (element) => (element.textContent || '').replace(/[▾▲▼◂▸◀▶]/g, '').replace(/\s+/g, ' ').trim();
     const idFrom = (value) => typeof value === 'string' && uuid.test(value) ? value : undefined;
+    function modelGuide(name) {
+        if (!/ChatGPT\s*訂閱|models\/chatgpt-plan-/i.test(name))
+            return undefined;
+        const match = name.match(/gpt[- ](\d+(?:\.\d+)?)[- ](sol|astra|terra|luna)/i);
+        if (!match)
+            return { summary: '使用目前 ChatGPT 帳號授權的 GPT 模型。', advice: '先用短小、可驗證的任務確認效果；可用能力以帳號模型清單為準。' };
+        const slug = `gpt-${match[1]}-${match[2].toLowerCase()}`;
+        const summaries = {
+            'gpt-6.2-sol': '快速的日常程式開發與一般工作模型。',
+            'gpt-6.2-astra': '針對複雜程式開發與專業工作設計的模型。',
+            'gpt-6.1-terra': '擅長視覺理解與電腦操作的高效率模型。',
+            'gpt-6.1-sol': '前一代程式開發與一般工作模型。',
+            'gpt-6-astra': '前一代複雜程式開發與專業工作模型。',
+            'gpt-6-sol': '較早版本的程式開發與一般工作模型。',
+            'gpt-6-luna': '適合較簡單任務的快速模型。',
+            'gpt-5.6-sol': '較早版本的程式開發與一般工作模型。',
+            'gpt-5.6-terra': '較早版本、兼顧能力與效率的代理程式開發模型。',
+            'gpt-5.6-luna': '較早版本、適合簡單任務的快速模型。',
+        };
+        const advice = match[2].toLowerCase() === 'astra' ? '建議用於架構取捨、複雜除錯、多重約束；附上測試與驗收條件。'
+            : slug === 'gpt-6.1-terra' ? '建議用於截圖分析與介面操作規劃；提供清楚畫面，工具操作仍需 Antigravity 權限。'
+                : match[2].toLowerCase() === 'luna' ? '建議用於短問答、摘要與簡單改碼；可先從低思考強度開始。'
+                    : match[2].toLowerCase() === 'terra' ? '建議用於多步驟程式開發；提供明確目標與可重播的驗收方式。'
+                        : '建議用於日常開發、程式解說與一般除錯；提供錯誤訊息、範例和預期結果。';
+        return { summary: summaries[slug] || '使用目前 ChatGPT 帳號授權的 GPT 模型。', advice };
+    }
+    function closeHelp(restoreFocus = false) {
+        if (!help)
+            return;
+        const previous = help;
+        help = undefined;
+        previous.panel.remove();
+        previous.state.ring.setAttribute('aria-expanded', 'false');
+        previous.state.ring.removeAttribute('aria-controls');
+        if (restoreFocus && previous.state.ring.isConnected)
+            previous.state.ring.focus();
+    }
+    function helpContext(state) {
+        const { usage } = state;
+        const count = usage?.source === 'estimated' && typeof usage.currentTokens === 'number' && Number.isFinite(usage.currentTokens)
+            ? `可見對話約 ${usage.currentTokens.toLocaleString('zh-TW')} tokens` : '目前無法估算可見對話用量';
+        const limit = usage?.maxTokens ? `；上下文上限 ${usage.maxTokens.toLocaleString('zh-TW')} tokens（${usage.limitSource === 'configured' ? '模型設定' : '公開模型目錄'}）` : '；上下文上限尚未取得';
+        return `${count}${limit}。估算不含隱藏提示、工具定義與圖片，實際用量可能更高。`;
+    }
+    function positionHelp() {
+        if (!help)
+            return;
+        // Constrain to the visible viewport before measuring, including browser zoom/keyboard resize.
+        const viewport = window.visualViewport;
+        const width = Math.min(window.innerWidth, viewport?.width || window.innerWidth);
+        const height = Math.min(window.innerHeight, viewport?.height || window.innerHeight);
+        const left = (viewport?.offsetLeft || 0) + 12;
+        const top = (viewport?.offsetTop || 0) + 12;
+        help.panel.style.maxWidth = `${Math.max(0, width - 24)}px`;
+        help.panel.style.maxHeight = `${Math.max(0, Math.min(520, height - 24))}px`;
+        const rect = help.state.ring.getBoundingClientRect();
+        const panelRect = help.panel.getBoundingClientRect();
+        const desiredTop = rect.top - panelRect.height - 8 >= top ? rect.top - panelRect.height - 8 : rect.bottom + 8;
+        help.panel.style.left = `${Math.max(left, Math.min(rect.right - panelRect.width, left + width - 24 - panelRect.width))}px`;
+        help.panel.style.top = `${Math.max(top, Math.min(desiredTop, top + height - 24 - panelRect.height))}px`;
+    }
+    function showHelp(state) {
+        if (help?.state === state) {
+            closeHelp(true);
+            return;
+        }
+        closeHelp();
+        const guide = modelGuide(state.target.modelName);
+        if (!guide)
+            return;
+        const panel = document.createElement('section');
+        panel.dataset.lmugptModelHelp = '';
+        panel.id = `lmugpt-model-help-${++helpId}`;
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-label', `${state.target.modelName} 模型說明`);
+        panel.style.cssText = 'position:fixed;z-index:2147483000;box-sizing:border-box;width:380px;max-width:calc(100vw - 24px);max-height:min(520px,calc(100vh - 24px));overflow:auto;overscroll-behavior:contain;padding:16px;background:#171a22;color:#e9edf7;border:1px solid #3c465b;border-radius:16px;box-shadow:0 16px 60px #0009;font:14px/1.55 system-ui,sans-serif;text-align:left;';
+        const header = document.createElement('div');
+        header.style.cssText = 'position:sticky;top:0;z-index:1;background:#171a22;display:flex;align-items:start;gap:12px;justify-content:space-between;padding-bottom:8px';
+        const title = document.createElement('strong');
+        title.textContent = state.target.modelName;
+        title.style.cssText = 'font-size:16px;color:#d6e0ff';
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = '×';
+        close.setAttribute('aria-label', '關閉模型說明');
+        close.style.cssText = 'border:1px solid #46516a;border-radius:8px;background:#252b39;color:#e9edf7;font-size:20px;line-height:24px;width:30px;cursor:pointer;flex:none';
+        close.addEventListener('click', () => closeHelp(true));
+        header.append(title, close);
+        panel.append(header);
+        const paragraph = (content, muted = false) => { const p = document.createElement('p'); p.textContent = content; p.style.cssText = `margin:12px 0 0;color:${muted ? '#a5afc3' : '#e0e5ef'}`; panel.append(p); return p; };
+        paragraph(guide.summary);
+        paragraph(guide.advice);
+        paragraph('模型定位依帳號清單整理；選用建議為 LMUGPT 編輯建議，不代表效能排名。', true);
+        const section = (label, content) => { const h = document.createElement('h3'); h.textContent = label; h.style.cssText = 'margin:18px 0 0;padding-top:14px;border-top:1px solid #303849;font-size:13px;color:#a9bbf4'; panel.append(h); return paragraph(content, true); };
+        section('思考強度與回應速度', '在右上角 Plugins → LMUGPT 調整並儲存；下一次該模型請求生效。較高思考強度可能增加時間與用量，不保證答案更好。快速服務也可能回退標準，請看面板的實際回報。');
+        const context = section('上下文與訂閱用量', helpContext(state));
+        paragraph('上下文估算不是 ChatGPT 訂閱剩餘額度。這裡使用你自己授權的訂閱；可用模型與用量限制以帳號為準。', true);
+        help = { state, panel, context, key: state.target.key };
+        document.body.append(panel);
+        state.ring.setAttribute('aria-expanded', 'true');
+        state.ring.setAttribute('aria-controls', panel.id);
+        positionHelp();
+        close.focus();
+    }
     const composers = () => {
         // Native 2.23 also puts .no-focus-agent-input on the model toolbar itself.
         // A composer must contain an editor; a styling class alone is not an editor.
@@ -132,6 +239,25 @@ window.addEventListener('DOMContentLoaded', () => {
             description += ' The open conversation could not be identified.';
         if (!limit)
             description += ' Click to look up the model limit in the public catalog.';
+        const guide = modelGuide(target.modelName);
+        ring.dataset.contextDescription = description;
+        if (help?.state === state) {
+            if (help.key !== target.key || !guide)
+                closeHelp();
+            else if (help.context.textContent !== helpContext(state))
+                help.context.textContent = helpContext(state);
+        }
+        if (guide) {
+            ring.setAttribute('aria-haspopup', 'dialog');
+            if (!ring.hasAttribute('aria-expanded'))
+                ring.setAttribute('aria-expanded', 'false');
+            description = `${target.modelName}：${guide.summary} 點擊查看模型用途、思考強度與上下文估算。\n${description}`;
+        }
+        else {
+            ring.removeAttribute('aria-haspopup');
+            ring.removeAttribute('aria-expanded');
+            ring.removeAttribute('aria-controls');
+        }
         if (ring.title !== description) {
             ring.title = description;
             ring.setAttribute('aria-label', description);
@@ -237,6 +363,8 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         for (const [composer, state] of states) {
             if (!targets.has(composer)) {
+                if (help?.state === state)
+                    closeHelp();
                 state.ring.remove();
                 states.delete(composer);
             }
@@ -255,6 +383,8 @@ window.addEventListener('DOMContentLoaded', () => {
                 ring.addEventListener('click', (event) => {
                     event.preventDefault();
                     event.stopPropagation();
+                    if (modelGuide(ownState.target.modelName))
+                        showHelp(ownState);
                     ownState.discover = !ownState.usage?.maxTokens;
                     void request(ownState, true);
                 });
@@ -278,7 +408,7 @@ window.addEventListener('DOMContentLoaded', () => {
         debounce = setTimeout(() => { debounce = undefined; refresh(); }, 100);
     }
     const observer = new MutationObserver((records) => {
-        if (records.some((record) => !(record.target instanceof Element && record.target.closest('[data-agy-context-ring]'))))
+        if (records.some((record) => !(record.target instanceof Element && record.target.closest('[data-agy-context-ring], [data-lmugpt-model-help]'))))
             schedule();
     });
     observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true,
@@ -288,6 +418,19 @@ window.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('focus', focus);
     window.addEventListener('popstate', route);
     window.addEventListener('hashchange', route);
+    const dismissHelp = (event) => { if (help && event.target instanceof Node && !help.panel.contains(event.target) && !help.state.ring.contains(event.target))
+        closeHelp(); };
+    const helpKeyboard = (event) => { if (event.key === 'Escape' && help) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeHelp(true);
+    } };
+    document.addEventListener('mousedown', dismissHelp);
+    document.addEventListener('keydown', helpKeyboard, true);
+    window.addEventListener('resize', positionHelp);
+    window.addEventListener('scroll', positionHelp, true);
+    window.visualViewport?.addEventListener('resize', positionHelp);
+    window.visualViewport?.addEventListener('scroll', positionHelp);
     // Polling also catches transcript appends with no renderer DOM change and missed SPA route events.
     const poll = setInterval(() => refresh(), 5000);
     window.addEventListener('pagehide', () => {
@@ -299,6 +442,13 @@ window.addEventListener('DOMContentLoaded', () => {
         window.removeEventListener('focus', focus);
         window.removeEventListener('popstate', route);
         window.removeEventListener('hashchange', route);
+        document.removeEventListener('mousedown', dismissHelp);
+        document.removeEventListener('keydown', helpKeyboard, true);
+        window.removeEventListener('resize', positionHelp);
+        window.removeEventListener('scroll', positionHelp, true);
+        window.visualViewport?.removeEventListener('resize', positionHelp);
+        window.visualViewport?.removeEventListener('scroll', positionHelp);
+        closeHelp();
         for (const state of states.values())
             state.ring.remove();
         states.clear();

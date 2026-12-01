@@ -6,11 +6,11 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 ## Download and install
 
-[Download the Windows installer](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Save your Antigravity work and double-click LMUGPT-Setup-0.3.0.exe. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Use the distributed **LMUGPT-Setup-0.4.0.exe**. Public GitHub releases and Marketplace listing are pending; the [planned release location](https://github.com/DerpAKA696void/LMUGPT/releases/latest) is not yet a verified download destination. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
-The repository root is an Antigravity plugin. Installing only that plugin displays an onboarding panel until the Windows runtime is installed. It does not modify Antigravity automatically. The Windows installer performs the separate native-model integration after checking compatibility. Marketplace review is a separate process; this repository does not claim official listing or endorsement.
+The repository root is an Antigravity plugin. A plugin-only installation requires Node.js on PATH; it displays an onboarding panel until the Windows runtime is installed. The Windows installer bundles Node.js and performs the separate native-model integration after checking compatibility. Marketplace review is a separate process; this repository does not claim official listing or endorsement.
 
 ## 模型與思考強度
 
@@ -30,12 +30,18 @@ Antigravity updates may require reinstalling the integration. Supported models a
 
 ## Development
 
-App source: app/. Plugin entry: sidecars/panel/. Run node --test app/test.mjs. For a local Windows bridge run node app/server.mjs; installation is required for native model integration. Build instructions are in BUILD.md.
+App source: app/. Plugin entry: sidecars/panel/. Run `node --test app/test.mjs app/metrics.test.mjs app/settings-guide.test.mjs`. For a local Windows bridge run `node app/server.mjs`; installation is required for native model integration. Build instructions are in BUILD.md.
 
-Nine protocol/settings tests pass. The previous integration smoke test in Antigravity returned BRIDGE_NATIVE_OK using GPT-6.2-Sol with medium effort. This verifies request routing, not a comparative benchmark.
+18 protocol, settings, model guidance and metrics tests pass; 12 native context-help tests pass. The previous integration smoke test in Antigravity returned BRIDGE_NATIVE_OK using GPT-6.2-Sol with medium effort. A 0.4 panel test returned BRIDGE_OK and the service explicitly reported medium effort, matching the requested setting. This verifies request routing and service acknowledgment, not a comparative quality or speed benchmark.
 
 ## Credits
 
-Native model integration uses [vahapogut/antigravity-add-model](https://github.com/vahapogut/antigravity-add-model), commit 0c5a9620f4bb04c2a9febcfdca881a632014659e, Apache-2.0. Its code and license are preserved under app/vendor. Node.js and package licenses accompany installer bundles. LMUGPT original code is MIT licensed.
+Native model integration is based on [vahapogut/antigravity-add-model](https://github.com/vahapogut/antigravity-add-model), commit 0c5a9620f4bb04c2a9febcfdca881a632014659e, with LMUGPT model-help changes. Its Apache-2.0 license is preserved under app/vendor. Node.js and package licenses accompany installer bundles. LMUGPT original code is MIT licensed.
 
 References: [OpenAI SIWC](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference), [Antigravity plugins](https://antigravity.google/docs/plugins), [Marketplace submission](https://antigravity.google/docs/build-plugins/).
+
+## Panel 0.4
+
+The compact panel separates model settings from request diagnostics. Unsaved changes remain per-model while switching within the page; they are not kept after reload. Question-mark help supports click and keyboard use. The native composer question mark shows a model-specific guide for subscription models while preserving context estimates.
+
+The 0.4 web panel was checked at desktop and 390-pixel viewport widths without horizontal overflow. Model switching preserved unsaved drafts, restoring settings worked, and question-mark help opened with Enter and closed with Escape.

@@ -2,11 +2,14 @@
 
 Use Node.js 24.21.0 and Windows .NET Framework 4.8. From the repository root:
 
-1. Run npm ci --ignore-scripts --prefix app/vendor/antigravity-add-model.
-2. Run node --test app/test.mjs.
-3. Run node scripts/build-payload.mjs. This copies the current Node executable and the included Node 24.21.0 license, plus only required deployment dependencies. Use that Node version or update the included license together with the runtime.
-4. Zip the CONTENTS of build/payload into build/payload.zip, without an enclosing directory.
-5. Compile app/installer/Setup.cs with Framework64/v4.0.30319/csc.exe, /target:winexe /platform:x64, references System.Windows.Forms.dll, System.Drawing.dll, System.IO.Compression.dll, and resource build/payload.zip,payload.zip. Choose output LMUGPT-Setup-0.3.0.exe.
-6. Run the EXE with --check-only for extraction/compatibility verification. Run it normally to install; it closes Antigravity gracefully and reopens it.
+1. Run `npm ci --ignore-scripts --prefix app/vendor/antigravity-add-model`.
+2. Run `node --test app/test.mjs app/metrics.test.mjs app/settings-guide.test.mjs`.
+3. Rebuild the native integration with `npm run build --prefix app/vendor/antigravity-add-model`. To check native help, change to `app/vendor/antigravity-add-model`, run `npx vitest run src/__tests__/context-usage-ui.test.ts`, then return to the repository root.
+4. Run `node scripts/build-payload.mjs`. This copies the current Node executable and the included Node 24.21.0 license, plus only required deployment dependencies. Use that Node version or update the included license together with the runtime. Use a fresh `build/payload` directory when preparing another release.
+5. Zip the CONTENTS of `build/payload` into `build/payload.zip`, without an enclosing directory.
+6. Compile `app/installer/Setup.cs` with `Framework64/v4.0.30319/csc.exe`, `/target:winexe /platform:x64`, references `System.Windows.Forms.dll`, `System.Drawing.dll`, `System.IO.Compression.dll`, and resource `build/payload.zip,payload.zip`. Choose output `LMUGPT-Setup-0.4.0.exe`.
+7. Run the EXE with `--check-only` for extraction/compatibility verification. Run it normally to install; it closes Antigravity gracefully and reopens it.
 
 Do not include local state, logs, runtime.json, catalogs or credentials in releases. The source intentionally contains none of these.
+
+Validation for 0.4.0: 18 bridge protocol/settings/guidance/metrics tests and 12 native context-help tests passed. The panel keeps per-model unsaved drafts within the page, displays actual service-reported metrics, and provides keyboard-accessible help. See README.md for the reload limitation and current publication status.

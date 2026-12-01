@@ -14,3 +14,5 @@ fs.mkdirSync(path.join(stage,'runtime'),{recursive:true});fs.copyFileSync(proces
 fs.copyFileSync(path.join(root,'third-party/Node-LICENSE'),path.join(stage,'runtime/LICENSE'));
 fs.writeFileSync(path.join(stage,'THIRD-PARTY-NOTICES.txt'),'LMUGPT includes Node.js v24.21.0 (runtime/LICENSE), antigravity-add-model by vahapogut (Apache-2.0, vendor/antigravity-add-model/LICENSE), and its runtime dependencies with licenses in their respective package directories.\nAntigravity and ChatGPT are trademarks of their respective owners. This is an independent integration.\n');
 console.log(JSON.stringify({stage,dependencyPackages:packages}));
+
+fs.copyFileSync(path.join(source,'plugin/README.md'),path.join(stage,'README.txt'));fs.copyFileSync(path.join(root,'LICENSE'),path.join(stage,'LICENSE'));

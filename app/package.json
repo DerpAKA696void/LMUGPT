@@ -1,1 +1,13 @@
-{"name":"antigravity-gpt-subscription-bridge","version":"0.3.0","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test test.mjs"},"engines":{"node":">=22"}}
+{
+  "name": "antigravity-gpt-subscription-bridge",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs settings-guide.test.mjs metrics.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

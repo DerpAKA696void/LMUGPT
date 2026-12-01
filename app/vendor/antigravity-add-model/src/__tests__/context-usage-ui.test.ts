@@ -43,6 +43,79 @@ async function fixture(html = composer, route = `/c/${idA}`) {
   return { dom, requests, invoke, ring: () => dom.window.document.querySelector<HTMLButtonElement>('[data-agy-context-ring]')! };
 }
 describe('reactive context ring', () => {
+  it('keeps the LMUGPT help inside a resized viewport and allows internal scrolling', async () => {
+    const f = await fixture(composer.replace('Exact model', 'GPT-6.2-Sol · ChatGPT 訂閱'));
+    Object.defineProperty(f.dom.window, 'innerWidth', { value: 800, configurable: true });
+    Object.defineProperty(f.dom.window, 'innerHeight', { value: 694, configurable: true });
+    const geometry = vi.spyOn(f.dom.window.HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
+      if (this.hasAttribute('data-agy-context-ring')) return { left: 680, right: 704, top: 650, bottom: 674, width: 24, height: 24 } as DOMRect;
+      if (this.hasAttribute('data-lmugpt-model-help')) return { left: 0, right: 380, top: 0, bottom: 620, width: Math.min(380, parseFloat(this.style.maxWidth)), height: Math.min(620, parseFloat(this.style.maxHeight)) } as DOMRect;
+      return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 } as DOMRect;
+    });
+    f.ring().click();
+    const dialog = f.dom.window.document.querySelector<HTMLElement>('[data-lmugpt-model-help]')!;
+    expect(parseFloat(dialog.style.top) + parseFloat(dialog.style.maxHeight)).toBeLessThanOrEqual(682);
+    expect(dialog.style.overflow).toBe('auto');
+    Object.defineProperty(f.dom.window, 'innerWidth', { value: 320, configurable: true });
+    Object.defineProperty(f.dom.window, 'innerHeight', { value: 320, configurable: true });
+    f.dom.window.dispatchEvent(new f.dom.window.Event('resize'));
+    expect(dialog.style.top).toBe('12px');
+    expect(dialog.style.left).toBe('12px');
+    expect(dialog.style.maxHeight).toBe('296px');
+    expect(dialog.style.maxWidth).toBe('296px');
+    expect(dialog.querySelector('button')?.getAttribute('aria-label')).toBe('關閉模型說明');
+    geometry.mockRestore();
+  });
+
+  it('opens LMUGPT model guidance while preserving the context estimate', async () => {
+    const f = await fixture(composer.replace('Exact model', 'GPT-6.2-Sol · ChatGPT 訂閱'));
+    f.requests[0].resolve({ conversationId: idA, source: 'estimated', currentTokens: 1234, maxTokens: 500000, limitSource: 'configured' });
+    await settle();
+    expect(f.ring().title).toContain('快速的日常程式開發');
+    expect(f.ring().title).toContain('~1,234 tokens');
+    expect(f.ring().getAttribute('aria-haspopup')).toBe('dialog');
+    f.ring().click();
+    const dialog = f.dom.window.document.querySelector('[data-lmugpt-model-help]')!;
+    expect(dialog.getAttribute('role')).toBe('dialog');
+    expect(dialog.textContent).toContain('預期結果');
+    expect(dialog.textContent).toContain('不保證答案更好');
+    expect(dialog.textContent).toContain('不是 ChatGPT 訂閱剩餘額度');
+    expect(dialog.textContent).toContain('可見對話約 1,234 tokens');
+    expect(f.ring().getAttribute('aria-expanded')).toBe('true');
+    f.dom.window.document.dispatchEvent(new f.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(f.dom.window.document.querySelector('[data-lmugpt-model-help]')).toBeNull();
+    expect(f.dom.window.document.activeElement).toBe(f.ring());
+    expect(f.ring().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('updates the help estimate and closes stale help when the native model changes', async () => {
+    const f = await fixture(composer.replace('Exact model', 'GPT-6.1 Terra · ChatGPT 訂閱'));
+    f.ring().click();
+    expect(f.dom.window.document.querySelector('[data-lmugpt-model-help]')?.textContent).toContain('視覺理解');
+    f.requests[0].resolve({ conversationId: idA, source: 'estimated', currentTokens: 200, maxTokens: 500000, limitSource: 'configured' });
+    await settle();
+    expect(f.dom.window.document.querySelector('[data-lmugpt-model-help]')?.textContent).toContain('可見對話約 200 tokens');
+    f.dom.window.document.querySelector('[data-testid="model-selector-trigger"]')!.textContent = 'Other model';
+    f.dom.window.dispatchEvent(new f.dom.window.Event('focus'));
+    expect(f.dom.window.document.querySelector('[data-lmugpt-model-help]')).toBeNull();
+    expect(f.ring().hasAttribute('aria-haspopup')).toBe(false);
+  });
+
+  it('keeps non-subscription GPT models untouched and escapes model text in the popover', async () => {
+    const regular = await fixture(composer.replace('Exact model', 'GPT-6.2-Sol'));
+    regular.ring().click();
+    expect(regular.dom.window.document.querySelector('[data-lmugpt-model-help]')).toBeNull();
+    const f = await fixture();
+    f.dom.window.document.querySelector('[data-testid="model-selector-trigger"]')!.textContent = '<img src=x onerror=alert(1)> · ChatGPT 訂閱';
+    f.dom.window.dispatchEvent(new f.dom.window.Event('focus'));
+    f.ring().click();
+    const dialog = f.dom.window.document.querySelector('[data-lmugpt-model-help]')!;
+    expect(dialog.querySelector('img')).toBeNull();
+    expect(dialog.textContent).toContain('<img src=x');
+    f.dom.window.document.body.dispatchEvent(new f.dom.window.MouseEvent('mousedown', { bubbles: true }));
+    expect(f.dom.window.document.querySelector('[data-lmugpt-model-help]')).toBeNull();
+  });
+
   it('mounts after native renderer hydration and identifies estimates honestly', async () => {
     const f = await fixture('');
     expect(f.ring()).toBeNull();

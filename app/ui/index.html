@@ -1,9 +1,86 @@
-<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="bridge-csrf" content="__CSRF__"><title>Let me use GPT · Antigravity</title><link rel="stylesheet" href="styles.css"></head><body>
-<div class="shell"><header><a class="brand" href="./"><span class="brand-icon">G<span>↗</span></span><span>LMUGPT<small>Let me use GPT · FOR ANTIGRAVITY</small></span></a><span class="pill" id="connection">連線中</span></header>
-<section class="intro"><p class="eyebrow">YOUR MODELS. YOUR WORKSPACE.</p><h1>用熟悉的 GPT，<br><span>保持你的工作節奏。</span></h1><p>在 Antigravity 使用 ChatGPT 訂閱模型，讓速度與思考深度配合你的任務。</p></section>
-<div id="notice" role="status" aria-live="polite" hidden></div>
-<section class="account"><div class="account-mark">✓</div><div><h2 id="accountTitle">正在檢查登入狀態</h2><p id="accountHint">讀取本機橋接狀態</p></div><button id="login" class="subtle">Continue with ChatGPT</button><a id="loginLink" target="_blank" rel="noopener" hidden>開啟 OpenAI 登入頁</a></section>
-<main><aside class="panel models"><div class="section-head"><h2>模型庫 <span id="count">0</span></h2><button id="refresh" class="icon-button" title="更新模型清單" aria-label="更新模型清單">↻</button></div><label class="search"><span>⌕</span><input id="search" placeholder="搜尋 GPT 模型" aria-label="搜尋 GPT 模型"></label><div id="modelList" class="model-list"><p class="empty">登入後即可讀取可用模型。</p></div><button id="sync" class="sync-button">同步至 Antigravity</button><p class="fine">同步已啟用的模型到原生選單。</p></aside>
-<section class="workspace"><div class="panel control"><div class="section-head"><div><p class="eyebrow">MODEL PREFERENCES</p><h2 id="modelName">選擇你的模型</h2><p class="model-id" id="modelId">從左側模型庫開始</p></div><span class="model-symbol">✳</span></div><div id="controls" hidden><div class="model-guide"><p class="eyebrow">模型定位與使用建議</p><p id="modelDescription"></p><p id="modelAdvice"></p><small>定位來自帳號模型清單；使用建議為本插件整理，並非效能排名。</small></div><div class="setting-title"><div><h3>思考強度</h3><p>會傳送模型支援的 reasoning effort；較高強度可能增加時間與用量，不保證答案更好。</p></div><strong id="effortName">預設</strong></div><input type="range" id="effort" min="0" max="5" value="0" aria-label="思考強度"><div class="range-labels"><span>輕量快速</span><span>深入思考</span></div><button id="reset" class="text-button">恢復模型預設</button><div class="divider"></div><div class="setting-title"><div><h3>回應速度</h3><p>使用帳號模型清單提供的服務選項。</p></div><span class="tiny-tag">SERVICE</span></div><div id="tiers" class="segmented"></div><p class="speed-note" id="speedNote">快速模式可能更快消耗訂閱額度；實際速度依服務負載而定。</p><div class="enable-row"><label><input type="checkbox" id="enabled" checked> 顯示於 Antigravity 模型選單</label><span id="contextSize"></span></div><div class="action-row"><span id="saveHint">變更會在下一次請求生效</span><button id="save" class="primary">儲存設定</button></div></div></div>
-<div class="panel verification"><div class="section-head"><div><h2>連線與效能</h2><p>最近一次橋接請求的實際結果</p></div><span id="resultStatus" class="tiny-tag">尚未測試</span></div><div class="stats"><div><span>首段回覆</span><strong id="ttft">—</strong></div><div><span>完成時間</span><strong id="duration">—</strong></div><div><span>輸出 tokens</span><strong id="tokens">—</strong></div></div><p id="resultDetail" class="result-detail">執行一次簡短測試，確認目前模型與設定可以使用。</p><div class="test-row"><span>測試會使用少量訂閱額度</span><button id="test" class="secondary">測試目前模型</button></div></div></section></main>
-<footer><span>本機執行 · Windows 加密保存授權</span><span id="version">Let me use GPT</span></footer></div><script src="/preload.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="bridge-csrf" content="__CSRF__">
+  <title>Let me use GPT · LMUGPT</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <header class="app-header">
+    <a class="brand" href="./" aria-label="LMUGPT 首頁"><span class="brand-mark" aria-hidden="true">L<span>G</span></span><span class="brand-copy"><strong>LMUGPT</strong><span>Let me use GPT</span></span></a>
+    <div class="header-tools"><span id="connection" class="connection" role="status">正在連線</span><button type="button" class="help-button" data-help="quickstart" aria-label="LMUGPT 使用說明" title="使用說明">?</button></div>
+  </header>
+
+  <section id="accountBanner" class="account-banner" aria-label="帳號連線">
+    <div class="account-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9 12.5 11 14.5 15.5 10M12 3l7 3v5c0 4.5-3 7.8-7 10-4-2.2-7-5.5-7-10V6l7-3Z"/></svg></div>
+    <div class="account-copy"><h2 id="accountTitle">讀取 ChatGPT 授權狀態</h2><p id="accountHint">正在檢查本機橋接服務</p></div>
+    <div class="account-actions"><button type="button" id="login" class="subtle-button">連接 ChatGPT</button><button type="button" class="help-button" data-help="subscription" aria-label="訂閱連線說明" title="訂閱連線說明">?</button></div>
+    <a id="loginLink" class="login-link" target="_blank" rel="noopener" hidden>開啟 OpenAI 登入頁</a>
+  </section>
+
+  <nav class="tabs" aria-label="面板分頁" role="tablist">
+    <button type="button" id="tab-models" class="tab active" data-view="models" role="tab" aria-selected="true" aria-controls="view-models"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="12" y="3" width="5" height="5" rx="1"/><rect x="3" y="12" width="5" height="5" rx="1"/><rect x="12" y="12" width="5" height="5" rx="1"/></svg>模型與設定</button>
+    <button type="button" id="tab-activity" class="tab" data-view="activity" role="tab" aria-selected="false" aria-controls="view-activity"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15V9m7 6V4m7 11v-7"/></svg>連線與測試<span id="activityStatus" class="tab-indicator" aria-hidden="true"></span></button>
+  </nav>
+
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden><span id="noticeText"></span><button type="button" id="dismissNotice" class="dismiss" aria-label="關閉提示" title="關閉提示">×</button></div>
+
+  <main>
+    <section id="view-models" class="view" role="tabpanel" aria-labelledby="tab-models">
+      <div class="model-layout">
+        <aside class="library card" aria-label="模型庫">
+          <div class="library-heading"><div><h2>模型庫 <span id="count" class="count">—</span></h2><p>來自你的 ChatGPT 帳號</p></div><button type="button" id="refresh" class="icon-button" aria-label="更新模型清單" title="更新模型清單"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 6a7 7 0 1 0 .8 6M16 2v4h-4"/></svg></button></div>
+          <label class="search-field"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input id="search" type="search" placeholder="搜尋模型或用途" aria-label="搜尋模型或用途" autocomplete="off"></label>
+          <div id="modelList" class="model-list"><p class="empty">正在讀取模型…</p></div>
+          <div class="library-footer"><div class="library-summary"><span id="enabledCount">— 個模型已啟用</span><button type="button" class="help-button" data-help="sync" aria-label="同步模型說明" title="同步模型說明">?</button></div><button type="button" id="sync" class="secondary-button full-width">同步至 Antigravity</button></div>
+        </aside>
+
+        <div class="editor">
+          <div class="mobile-picker"><label for="modelSelect">選擇模型</label><div class="mobile-select-row"><div class="select-wrap"><select id="modelSelect" aria-label="選擇模型"><option>正在讀取模型…</option></select><span aria-hidden="true"></span></div><button type="button" id="mobileRefresh" class="icon-button" aria-label="更新模型清單" title="更新模型清單"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 6a7 7 0 1 0 .8 6M16 2v4h-4"/></svg></button></div></div>
+          <div id="modelEmpty" class="empty-state card" hidden><div class="empty-symbol" aria-hidden="true">G</div><h2>先連接你的模型</h2><p>登入 ChatGPT 後，更新模型清單即可開始設定。</p></div>
+
+          <div id="controls" class="model-controls" hidden>
+            <section class="card model-overview" aria-labelledby="modelName">
+              <div class="model-heading"><div><span id="modelCategory" class="category">模型定位</span><h1 id="modelName">選擇模型</h1><p id="modelId" class="model-id"></p></div><span id="contextSize" class="context-badge"></span></div>
+              <p id="modelDescription" class="model-description">讀取模型說明</p>
+              <div id="scenarios" class="scenario-list" aria-label="建議使用情境"></div>
+              <details class="model-advice"><summary>選用建議與提示技巧<span class="summary-chevron" aria-hidden="true"></span></summary><div class="advice-content"><p id="modelAdvice"></p><div class="prompt-tip"><span class="tip-label">提問時可以這樣做</span><p id="promptTip"></p></div><p id="sourceNote" class="source-note"></p></div></details>
+            </section>
+
+            <section class="card preferences" aria-label="模型偏好設定">
+              <div class="setting-block"><div class="setting-heading"><div class="title-with-help"><h2>思考強度</h2><button type="button" class="help-button" data-help="effort" aria-label="思考強度有什麼作用" title="思考強度有什麼作用">?</button></div><span id="effortName" class="effort-value">模型預設</span></div><p class="setting-description">依任務難度，調整模型投入的推理程度。</p><div class="effort-control"><input type="range" id="effort" min="0" max="5" value="0" step="1" aria-label="思考強度"><div id="effortTicks" class="effort-ticks" aria-label="可用思考強度"></div></div><div class="effort-caption"><span>輕量任務</span><span>複雜推理</span></div><div class="effort-bottom"><p id="effortTip" class="field-hint"></p><button type="button" id="reset" class="text-button">模型預設</button></div></div>
+
+              <div class="setting-block"><div class="setting-heading"><div class="title-with-help"><h2>服務速度</h2><button type="button" class="help-button" data-help="speed" aria-label="服務速度與快速模式說明" title="服務速度與快速模式說明">?</button></div><span class="optional-label">依帳號支援</span></div><div id="tiers" class="tiers" role="group" aria-label="服務速度選項"></div><p id="speedNote" class="field-hint">快速模式可能增加額度消耗；是否採用以服務實際回報為準。</p></div>
+
+              <div class="setting-block visibility-setting"><label class="visibility-label" for="enabled"><span><strong>顯示於 Antigravity</strong><span>儲存後同步，更新原生模型選單。</span></span><input type="checkbox" id="enabled" checked><span class="switch-track" aria-hidden="true"></span></label></div>
+            </section>
+
+            <div class="savebar"><div class="save-copy"><strong id="saveState">設定已儲存</strong><span id="saveHint">從下一次此模型請求生效</span></div><div class="save-actions"><button type="button" id="discard" class="subtle-button">捨棄變更</button><button type="button" id="save" class="primary-button">儲存設定</button></div></div>
+          </div>
+          <div class="mobile-sync"><button type="button" id="mobileSync" class="secondary-button">同步至 Antigravity</button><button type="button" class="help-button" data-help="sync" aria-label="同步模型說明" title="同步模型說明">?</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-activity" class="view activity-view" role="tabpanel" aria-labelledby="tab-activity" hidden>
+      <section class="card activity-card" aria-labelledby="activityTitle"><div class="activity-heading"><div><div class="title-with-help"><h2 id="activityTitle">最近一次請求</h2><button type="button" class="help-button" data-help="metrics" aria-label="請求結果指標說明" title="請求結果指標說明">?</button></div><p id="requestModel" class="request-model">尚未有請求紀錄</p></div><span id="resultStatus" class="result-status">等待測試</span></div>
+        <div class="stats"><div><span>首段回覆</span><strong id="ttft">—</strong><small>開始收到輸出的時間</small></div><div><span>完成時間</span><strong id="duration">—</strong><small>整次請求耗時</small></div><div><span>輸出 tokens</span><strong id="tokens">—</strong><small>服務回報的輸出量</small></div></div>
+        <dl class="request-details"><div><dt>請求思考強度</dt><dd id="requestEffort">—</dd></div><div><dt>服務回報強度</dt><dd id="actualEffort">—</dd></div><div><dt>服務速度結果</dt><dd id="resultTier">—</dd></div><div><dt>請求時間</dt><dd id="requestTime">—</dd></div></dl>
+        <p id="resultDetail" class="result-detail">執行一次簡短測試，確認選定模型與設定可以使用。</p>
+      </section>
+      <section class="card test-card"><div class="test-copy"><h2>測試目前模型</h2><p id="testModel">尚未選擇模型</p><span>傳送一則簡短訊息，會使用少量訂閱額度。</span></div><button type="button" id="test" class="primary-button">開始連線測試</button></section>
+      <div class="quota-note"><span>這裡顯示單次請求結果，並非剩餘訂閱額度。</span><button type="button" class="help-button" data-help="quota" aria-label="用量與訂閱額度說明" title="用量與訂閱額度說明">?</button></div>
+    </section>
+  </main>
+
+  <footer><span><span class="local-symbol" aria-hidden="true"></span>本機橋接 · 授權加密保存</span><span id="version">LMUGPT</span></footer>
+</div>
+
+<dialog id="helpDialog" class="help-dialog" aria-labelledby="helpTitle"><div class="dialog-heading"><span class="dialog-symbol" aria-hidden="true">?</span><button type="button" id="closeHelp" class="dismiss" aria-label="關閉說明" title="關閉說明">×</button></div><h2 id="helpTitle">使用說明</h2><div id="helpBody" class="help-body"></div><div class="dialog-actions"><button type="button" id="helpDone" class="primary-button">了解</button></div></dialog>
+<script src="/preload.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
