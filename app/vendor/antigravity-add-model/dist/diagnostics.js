@@ -71,7 +71,7 @@ function beginDiagnosticRequest(input) {
                 return;
             const status = count(result.status);
             requests.unshift({
-                id: (0, node_crypto_1.randomUUID)(),
+                id: input.requestId || (0, node_crypto_1.randomUUID)(),
                 timestamp,
                 model: label(result.model ?? input.model),
                 provider: label(result.provider ?? input.provider),

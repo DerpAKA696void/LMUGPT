@@ -14,6 +14,7 @@ export interface DiagnosticRequest {
     cachedTokens?: number;
 }
 export declare function beginDiagnosticRequest(input: {
+    requestId?: string;
     model: string;
     provider: string;
     stream: boolean;

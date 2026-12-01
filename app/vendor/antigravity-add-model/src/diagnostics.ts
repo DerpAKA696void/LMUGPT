@@ -32,6 +32,7 @@ const object = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
 export function beginDiagnosticRequest(input: {
+  requestId?: string;
   model: string;
   provider: string;
   stream: boolean;
@@ -87,7 +88,7 @@ export function beginDiagnosticRequest(input: {
       if (requestEpoch !== epoch) return;
       const status = count(result.status);
       requests.unshift({
-        id: randomUUID(),
+        id: input.requestId || randomUUID(),
         timestamp,
         model: label(result.model ?? input.model),
         provider: label(result.provider ?? input.provider),

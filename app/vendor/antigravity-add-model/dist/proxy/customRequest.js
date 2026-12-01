@@ -263,6 +263,7 @@ async function runCustomModelRequest(res, primary, originalBody, isStream, allMo
     let failure = new UpstreamError('No configured model is currently available.', 503);
     let effectiveModel = primary;
     const diagnostic = (0, diagnostics_1.beginDiagnosticRequest)({
+        requestId,
         model: primary.name,
         provider: primary.provider,
         stream: isStream,

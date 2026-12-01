@@ -36,7 +36,7 @@ export function requestErrorInfo(error,{timedOut=false,cancelled=false,locale='z
   else if(/^(OpenAI token exchange failed \(\d{3}\)|Invalid or expired authorization state|Authorization was declined|Invalid client registration|JWKS unavailable|Invalid ID token (signature|claims))$/.test(text))errorCode='AUTHORIZATION_FAILED';
   else if(validationMessageKey(text))errorCode='INVALID_REQUEST';
   else if(/^OpenAI 請求失敗（\d{3}）；請檢查額度、模型與速度權限$/.test(text)||/^讀取模型失敗（\d{3}）$/.test(text))errorCode='UPSTREAM_REJECTED';
-  else if(text==='Inference did not complete')errorCode='INCOMPLETE_RESPONSE';
+  else if(!error?.code&&text==='Inference did not complete')errorCode='INCOMPLETE_RESPONSE';
   else if(error instanceof SyntaxError)errorCode='INVALID_FORMAT';
   return localizeErrorInfo({error:text,errorCode},locale);
 }
