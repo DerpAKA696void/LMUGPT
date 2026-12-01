@@ -69,24 +69,24 @@ function sync(locale='zh-TW'){
 }
 export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null,infer=inference,totalMs=180000,heartbeatMs=10000}={}){
   const id=randomUUID(),trace={start:Date.now(),upstreamStatus:null,upstreamHeadersMs:null};res.setHeader('X-Request-ID',id);
-  let cancelSource=null,stopHeartbeat=()=>{};const ctrl=new AbortController();let timedOut=false;const closed=()=>{if(!res.writableEnded){cancelSource='downstream';ctrl.abort();}};res.on('close',closed);const timer=setTimeout(()=>{timedOut=true;cancelSource='total_timeout';ctrl.abort();},totalMs);const start=Date.now();let firstSse=null,firstToken=null,metrics=responseMetrics(null),effective;
+  let cancelSource=null,stopHeartbeat=()=>{};const ctrl=new AbortController();let timedOut=false;const closed=()=>{if(!res.writableEnded){cancelSource='downstream';ctrl.abort();}};res.on('close',closed);const timer=setTimeout(()=>{timedOut=true;cancelSource='total_timeout';ctrl.abort();},totalMs);const start=trace.start;let firstSse=null,firstToken=null,metrics=responseMetrics(null),effective;
   activeRequests++;
   try{
     if(body.stream&&!probe){streamHeaders(res,id);stopHeartbeat=heartbeat(res,heartbeatMs);}
-    effective=await infer(body,ctrl.signal,trace);const map=mapper(body.model);let text='',calls=[];
+    effective=await infer(body,ctrl.signal,trace);const map=mapper(body.model);let text='',calls=[],finishReason=null;
 
     for await(const e of sse(effective.response.body)){
       if(firstSse===null)firstSse=Date.now()-start;
       if(e.type==='response.completed')metrics=responseMetrics(e.response);
-      const c=map.event(e);if(!c)continue;const d=c.choices[0].delta;
+      const c=map.event(e);if(!c)continue;const d=c.choices[0].delta;if(c.choices[0].finish_reason)finishReason=c.choices[0].finish_reason;
       if(firstToken===null&&(d.content||d.tool_calls))firstToken=Date.now()-start;
       if(body.stream&&!probe){if(!res.write('data: '+JSON.stringify(c)+'\n\n'))await once(res,'drain',{signal:ctrl.signal});}
       else{text+=d.content||'';for(const t of d.tool_calls||[]){calls[t.index]??={id:t.id,type:'function',function:{name:t.function.name,arguments:''}};calls[t.index].function.arguments+=t.function.arguments||'';}}
     }
     if(!map.completed){const error=new Error('Inference did not complete');error.code='INCOMPLETE_RESPONSE';error.reason='stream_closed';throw error;}
-    record({id,parentId,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:calls.length?'tool_calls':'stop',cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
+    record({id,parentId,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:finishReason,cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
     if(probe)return {message:message(text.trim()==='BRIDGE_OK'?'testPassed':'testDifferent',locale)};
-    if(body.stream)res.end('data: [DONE]\n\n');else json(res,{id:'chatcmpl-bridge',object:'chat.completion',model:body.model,choices:[{index:0,message:{role:'assistant',content:text,...(calls.length?{tool_calls:calls}:{})},finish_reason:calls.length?'tool_calls':'stop'}]});
+    if(body.stream)res.end('data: [DONE]\n\n');else json(res,{id:'chatcmpl-bridge',object:'chat.completion',model:body.model,choices:[{index:0,message:{role:'assistant',content:text,...(calls.length?{tool_calls:calls}:{})},finish_reason:finishReason}]});
   }catch(error){
     const info=requestErrorInfo(error,{timedOut,cancelled:ctrl.signal.aborted});
     const httpStatus=timedOut?504:cancelSource?499:trace.upstreamStatus===503?503:502;
