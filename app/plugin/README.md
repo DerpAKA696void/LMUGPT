@@ -6,7 +6,7 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 ## Download and install
 
-Use the distributed **LMUGPT-Setup-0.5.0.exe**. Public GitHub releases and Marketplace listing are pending; the [planned release location](https://github.com/DerpAKA696void/LMUGPT/releases/latest) is not yet a verified download destination. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.5.0/LMUGPT-Setup-0.5.0.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
@@ -51,3 +51,7 @@ The 0.4 web panel was checked at desktop and 390-pixel viewport widths without h
 The panel and native model-help popup support English, Traditional Chinese, and Simplified Chinese. Automatic mode follows the browser/system language preferences and falls back to English when none is supported. Script tags take precedence over regions: zh-Hant uses Traditional Chinese, zh-Hans uses Simplified Chinese; Taiwan, Hong Kong, and Macao use Traditional, while mainland China, Singapore, and plain zh use Simplified.
 
 The panel's language selector saves your choice on this Windows account. The native help popup picks up the same choice; changing languages preserves model drafts and does not alter inference settings. New model-picker labels use the chosen language the next time you synchronize models. Unknown model descriptions are retained from the account catalog. Installer headings follow Windows display language; technical installation logs remain in their original language.
+
+## Plugin validation
+
+Antigravity CLI strict plugin validation passed for version 0.5.0: one sidecar, no validation errors or warnings. This checks plugin structure, not Marketplace approval or native model integration compatibility.
