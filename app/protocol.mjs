@@ -38,10 +38,10 @@ export async function* sse(stream) {
   }
 }
 export function mapper(model) {
-  const calls=new Map();let completed=false;
+  const calls=new Map();let completed=false,hasOutput=false;
   return {get completed(){return completed;},event(e){
     const chunk=(delta,finish_reason=null)=>({id:'chatcmpl-bridge',object:'chat.completion.chunk',created:Math.floor(Date.now()/1000),model,choices:[{index:0,delta,finish_reason}]});
-    if(e.type==='response.output_text.delta')return chunk({content:e.delta});
+    if(e.type==='response.output_text.delta'){if(e.delta)hasOutput=true;return chunk({content:e.delta});}
     if(e.type==='response.reasoning_summary_text.delta')return chunk({reasoning_content:e.delta});
     if(e.type==='response.output_item.added' && e.item.type==='function_call'){
       const index=calls.size;calls.set(e.item.id,index);
@@ -51,8 +51,12 @@ export function mapper(model) {
       if(!calls.has(e.item_id))throw new Error('Unknown tool call');
       return chunk({tool_calls:[{index:calls.get(e.item_id),function:{arguments:e.delta}}]});
     }
-    if(['response.failed','response.incomplete','error'].includes(e.type))throw new Error('Inference did not complete');
-    if(e.type==='response.completed'){completed=true;return {...chunk({},calls.size?'tool_calls':'stop'),usage:e.response?.usage?{prompt_tokens:e.response.usage.input_tokens,completion_tokens:e.response.usage.output_tokens,total_tokens:e.response.usage.total_tokens}:undefined};}
+    if(['response.failed','response.incomplete','error'].includes(e.type)){
+      const error=new Error('Inference did not complete');error.code=e.type==='response.incomplete'?'INCOMPLETE_RESPONSE':'UPSTREAM_FAILED';
+      const reason=e.response?.incomplete_details?.reason||e.response?.error?.code||e.error?.code;
+      error.reason=['max_output_tokens','content_filter','server_error','rate_limit_exceeded','invalid_prompt','insufficient_quota'].includes(reason)?reason:'unspecified';throw error;
+    }
+    if(e.type==='response.completed'){if(!hasOutput&&!calls.size){const error=new Error('Empty response');error.code='EMPTY_RESPONSE';throw error;}completed=true;return {...chunk({},calls.size?'tool_calls':'stop'),usage:e.response?.usage?{prompt_tokens:e.response.usage.input_tokens,completion_tokens:e.response.usage.output_tokens,total_tokens:e.response.usage.total_tokens}:undefined};}
     return null;
   }};
 }

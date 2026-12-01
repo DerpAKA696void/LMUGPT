@@ -6,7 +6,7 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 ## Download and install
 
-Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.5.0/LMUGPT-Setup-0.5.0.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.0/LMUGPT-Setup-0.6.0.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
@@ -50,8 +50,18 @@ The 0.4 web panel was checked at desktop and 390-pixel viewport widths without h
 
 The panel and native model-help popup support English, Traditional Chinese, and Simplified Chinese. Automatic mode follows the browser/system language preferences and falls back to English when none is supported. Script tags take precedence over regions: zh-Hant uses Traditional Chinese, zh-Hans uses Simplified Chinese; Taiwan, Hong Kong, and Macao use Traditional, while mainland China, Singapore, and plain zh use Simplified.
 
-The panel's language selector saves your choice on this Windows account. The native help popup picks up the same choice; changing languages preserves model drafts and does not alter inference settings. New model-picker labels use the chosen language the next time you synchronize models. Unknown model descriptions are retained from the account catalog. Installer headings follow Windows display language; technical installation logs remain in their original language.
+The panel follows browser/system language automatically, with no language selector. Existing manual preferences migrate to automatic mode when the panel opens; changing languages preserves model drafts and does not alter inference settings. New model-picker labels use the chosen language the next time you synchronize models. Unknown model descriptions are retained from the account catalog. Installer headings follow Windows display language; technical installation logs remain in their original language.
 
 ## Plugin validation
 
-Antigravity CLI strict plugin validation passed for version 0.5.0: one sidecar, no validation errors or warnings. This checks plugin structure, not Marketplace approval or native model integration compatibility.
+Antigravity CLI strict plugin validation passed for version 0.6.0: one sidecar, no validation errors or warnings. This checks plugin structure, not Marketplace approval or native model integration compatibility.
+
+## Reliability 0.6
+
+Synchronization preserves timeout, idleTimeout, maxRetries, retryBudgetMs, circuitBreaker and fallback routes. The panel shows persisted effective routing values; the Bridge itself retains its independent 180-second total deadline.
+
+Diagnostics retain the latest 200 completed attempts, each with a Bridge request ID and optional proxy/advanced-test parent ID. Export includes only diagnostic metadata, never prompts, generated text, tool arguments/results or credentials. Upstream HTTP status, Bridge wire HTTP status, outcome status, header latency, first parsed SSE event and first usable output latency are separate. A streamed failure can have HTTP 200 already sent; outcomeStatus records the failure classification rather than claiming the proxy returned that status. Arbitrary upstream error text is discarded; recognized reason codes are retained.
+
+Empty responses, upstream failures, incomplete responses, timeout and downstream cancellation are distinct. SSE headers flush before awaiting upstream, with comment heartbeats every 10 seconds and an unchanged total deadline. A local HTTP test waited 35 seconds for content with a 30-second socket idle timeout; heartbeats kept it alive. This is a controlled transport test, not a live Swarm acceptance test.
+
+Optional advanced tests run a fixed echo tool chain with streaming, tool results and a final marker, with single or two parallel chains. They use subscription allowance only after an explicit panel confirmation; the tool cannot run commands or read files. Synthetic single/double-chain tests pass; live model and Swarm tests remain to be performed.

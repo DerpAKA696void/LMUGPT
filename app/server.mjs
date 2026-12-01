@@ -1,3 +1,6 @@
+import {toolChain} from './advanced-test.mjs';
+import {randomUUID} from 'node:crypto';
+import {routing,historyStore,streamHeaders,heartbeat} from './diagnostics.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,7 +11,7 @@ import {host,stateDir,signedIn,begin,finish,accessToken} from './auth.mjs';
 import {translate,sse,mapper} from './protocol.mjs';
 import {capabilities,applyPreference,preferenceStore} from './settings.mjs';
 import {message,resolveLocale,localizeErrorInfo,validationMessageKey} from './locales.mjs';
-const version='0.5.0',root=path.dirname(fileURLToPath(import.meta.url));
+const version='0.6.0',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
@@ -17,14 +20,15 @@ if(!Array.isArray(models))models=[];
 models=models.filter(m=>m&&typeof m.slug==='string'&&m.slug.startsWith('gpt-'));
 if(!lastRequest||typeof lastRequest!=='object'||Array.isArray(lastRequest))lastRequest=null;
 const json=(res,data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-function record(value){lastRequest=value;try{fs.writeFileSync(metricsFile+'.tmp',JSON.stringify(value,null,2));fs.renameSync(metricsFile+'.tmp',metricsFile);}catch{console.error('無法保存請求統計；本次結果仍可在面板查看。');}}
+const history=historyStore(path.join(stateDir,'request-history.json'));
+function record(value){lastRequest=value;try{history.add(value);}catch{console.error('無法保存請求統計；本次結果仍可在面板查看。');}}
 async function catalog(){
   if(!catalogRequest)catalogRequest=(async()=>{const r=await fetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+await accessToken()},signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('讀取模型失敗（'+r.status+'）');const b=await r.json();if(!Array.isArray(b.models))throw new Error('模型清單格式無法辨識');models=b.models.filter(m=>m?.visibility==='list'&&typeof m.slug==='string'&&m.slug.startsWith('gpt-'));fs.writeFileSync(catalogFile,JSON.stringify(models));return models;})().finally(()=>{catalogRequest=null;});
   return catalogRequest;
 }
 export function requestErrorInfo(error,{timedOut=false,cancelled=false,locale='zh-TW'}={}){
   const text=String(error?.message||'');
-  let errorCode='REQUEST_FAILED';
+  let errorCode=['EMPTY_RESPONSE','INCOMPLETE_RESPONSE','UPSTREAM_FAILED'].includes(error?.code)?error.code:'REQUEST_FAILED';
   if(timedOut||error?.name==='TimeoutError')errorCode='TIMEOUT';
   else if(cancelled||error?.name==='AbortError')errorCode='CANCELLED';
   else if(text==='Please Continue with ChatGPT first')errorCode='SIGN_IN_REQUIRED';
@@ -41,15 +45,17 @@ export function responseMetrics(response){
   const value=text=>typeof text==='string'&&/^[a-z_]{1,24}$/.test(text)?text:null;
   return {actualTier:value(response?.service_tier),actualEffort:value(response?.reasoning?.effort),inputTokens:count(response?.usage?.input_tokens),outputTokens:count(response?.usage?.output_tokens),reasoningTokens:count(response?.usage?.output_tokens_details?.reasoning_tokens),cachedInputTokens:count(response?.usage?.input_tokens_details?.cached_tokens)};
 }
-async function inference(body,signal){
+async function inference(body,signal,trace){
   if(!models.length)await catalog();const model=models.find(m=>m.slug===body.model);if(!model)throw new Error('請先重新讀取帳號模型');
   const effective=applyPreference(body,prefs.data.models[body.model],model);const payload=translate(effective);
   const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+await accessToken(),'Content-Type':'application/json'},body:JSON.stringify(payload),signal});
+  trace.upstreamStatus=r.status;trace.upstreamHeadersMs=Date.now()-trace.start;
   if(!r.ok)throw new Error('OpenAI 請求失敗（'+r.status+'）；請檢查額度、模型與速度權限');
   return {response:r,effort:payload.reasoning?.effort||'default',tier:payload.service_tier||'default'};
 }
 async function read(req){const chunks=[];let size=0;for await(const b of req){size+=b.length;if(size>16*1024*1024)throw new Error('請求過大');chunks.push(b);}return Buffer.concat(chunks).toString('utf8');}
-function state(locale='zh-TW'){return {version,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests};}
+function state(locale='zh-TW'){return {version,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests,history:history.list(),routes:readRoutes()};}
+function readRoutes(){try{return Object.fromEntries(JSON.parse(fs.readFileSync(path.join(os.homedir(),'.gemini','antigravity','custom_models.json'),'utf8')).models.filter(m=>m.name.startsWith('models/chatgpt-plan-')).map(m=>[m.externalModelName,{timeout:180000,idleTimeout:30000,maxRetries:0,fallbackModels:[],...routing(m)}]));}catch{return {};}}
 function sync(locale='zh-TW'){
   const enabled=models.filter(m=>prefs.data.models[m.slug]?.enabled!==false);if(!models.length)throw new Error('請先讀取帳號模型');
   const file=path.join(os.homedir(),'.gemini','antigravity','custom_models.json');fs.mkdirSync(path.dirname(file),{recursive:true});
@@ -58,31 +64,35 @@ function sync(locale='zh-TW'){
   const prior=new Map(old.models.map(m=>[m.name,m]));old.models=old.models.filter(m=>!m.name.startsWith('models/chatgpt-plan-'));
   old.models.push(...enabled.slice(0,24).map(m=>{
     const name='models/chatgpt-plan-'+m.slug,previous=prior.get(name),p=prefs.data.models[m.slug];
-    return {name,displayName:(m.display_name||m.slug)+' · '+message('subscription',locale),description:'ChatGPT plan usage through official OAuth',provider:'openai',apiFormat:'openai',apiKey:previous?.apiKey||host.key,encrypted:previous?.encrypted||false,apiUrl:origin+'/v1',externalModelName:m.slug,enabled:true,maxRetries:0,timeout:180000,contextWindow:m.context_window,supportsVision:(m.input_modalities||[]).includes('image'),supportsThinking:true,...(p?.effort?{reasoningEffort:p.effort}:{})};
+    return {name,displayName:(m.display_name||m.slug)+' · '+message('subscription',locale),description:'ChatGPT plan usage through official OAuth',provider:'openai',apiFormat:'openai',apiKey:previous?.apiKey||host.key,encrypted:previous?.encrypted||false,apiUrl:origin+'/v1',externalModelName:m.slug,enabled:true,maxRetries:0,timeout:180000,...routing(previous),contextWindow:m.context_window,supportsVision:(m.input_modalities||[]).includes('image'),supportsThinking:true,...(p?.effort?{reasoningEffort:p.effort}:{})};
   }));fs.writeFileSync(file+'.bridge-tmp',JSON.stringify(old,null,2));fs.renameSync(file+'.bridge-tmp',file);return enabled.length;
 }
-async function runChat(body,res,{probe=false,locale='zh-TW'}={}){
-  const ctrl=new AbortController();let timedOut=false;res.on('close',()=>ctrl.abort());const timer=setTimeout(()=>{timedOut=true;ctrl.abort();},180000);const start=Date.now();let firstToken=null,metrics=responseMetrics(null),effective;
+export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null,infer=inference,totalMs=180000,heartbeatMs=10000}={}){
+  const id=randomUUID(),trace={start:Date.now(),upstreamStatus:null,upstreamHeadersMs:null};res.setHeader('X-Request-ID',id);
+  let cancelSource=null,stopHeartbeat=()=>{};const ctrl=new AbortController();let timedOut=false;const closed=()=>{if(!res.writableEnded){cancelSource='downstream';ctrl.abort();}};res.on('close',closed);const timer=setTimeout(()=>{timedOut=true;cancelSource='total_timeout';ctrl.abort();},totalMs);const start=Date.now();let firstSse=null,firstToken=null,metrics=responseMetrics(null),effective;
   activeRequests++;
   try{
-    effective=await inference(body,ctrl.signal);const map=mapper(body.model);let text='',calls=[];
-    if(body.stream&&!probe)res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store'});
+    if(body.stream&&!probe){streamHeaders(res,id);stopHeartbeat=heartbeat(res,heartbeatMs);}
+    effective=await infer(body,ctrl.signal,trace);const map=mapper(body.model);let text='',calls=[];
+
     for await(const e of sse(effective.response.body)){
+      if(firstSse===null)firstSse=Date.now()-start;
       if(e.type==='response.completed')metrics=responseMetrics(e.response);
       const c=map.event(e);if(!c)continue;const d=c.choices[0].delta;
       if(firstToken===null&&(d.content||d.tool_calls))firstToken=Date.now()-start;
       if(body.stream&&!probe){if(!res.write('data: '+JSON.stringify(c)+'\n\n'))await once(res,'drain',{signal:ctrl.signal});}
       else{text+=d.content||'';for(const t of d.tool_calls||[]){calls[t.index]??={id:t.id,type:'function',function:{name:t.function.name,arguments:''}};calls[t.index].function.arguments+=t.function.arguments||'';}}
     }
-    if(!map.completed)throw new Error('串流未完成，請勿將此回覆視為成功');
-    record({model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text}: {})});
+    if(!map.completed){const error=new Error('Inference did not complete');error.code='INCOMPLETE_RESPONSE';error.reason='stream_closed';throw error;}
+    record({id,parentId,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:calls.length?'tool_calls':'stop',cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
     if(probe)return {message:message(text.trim()==='BRIDGE_OK'?'testPassed':'testDifferent',locale)};
     if(body.stream)res.end('data: [DONE]\n\n');else json(res,{id:'chatcmpl-bridge',object:'chat.completion',model:body.model,choices:[{index:0,message:{role:'assistant',content:text,...(calls.length?{tool_calls:calls}:{})},finish_reason:calls.length?'tool_calls':'stop'}]});
   }catch(error){
     const info=requestErrorInfo(error,{timedOut,cancelled:ctrl.signal.aborted});
-    record({model:body?.model||null,effort:effective?.effort??null,requestedTier:effective?.tier??null,...metrics,completed:false,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...info});
-    const safeError=new Error(info.error);safeError.publicInfo=info;throw safeError;
-  }finally{activeRequests--;clearTimeout(timer);}
+    const httpStatus=timedOut?504:cancelSource?499:trace.upstreamStatus===503?503:502;
+    record({id,parentId,outcomeStatus:httpStatus,httpStatus:res.headersSent?res.statusCode:httpStatus,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,outcome:timedOut?'timeout':cancelSource?'cancelled':error.code==='EMPTY_RESPONSE'?'empty':error.code==='INCOMPLETE_RESPONSE'?'incomplete':'failed',reason:error.reason||null,cancelSource,model:body?.model||null,effort:effective?.effort??null,requestedTier:effective?.tier??null,...metrics,completed:false,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...info});
+    const safeError=new Error(info.error);safeError.publicInfo={...info,requestId:id};safeError.httpStatus=httpStatus;throw safeError;
+  }finally{activeRequests--;clearTimeout(timer);stopHeartbeat();res.off('close',closed);}
 }
 const server=http.createServer(async(req,res)=>{
   let requestLocale=resolveLocale(prefs.data.language);
@@ -104,6 +114,8 @@ const server=http.createServer(async(req,res)=>{
       requestLocale=resolveLocale(prefs.data.language,data.locale);let statusMessage='';
       switch(url.pathname){
         case '/api/state':break;
+        case '/api/advanced-test':{if(![1,2].includes(data.parallel)||data.confirmUsage!==true)throw new Error('Invalid chat request');if(!models.some(m=>m.slug===data.model))throw new Error('找不到模型');const call=(body,parentId)=>fetch(origin+'/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+host.key,'Content-Type':'application/json','X-LMUGPT-Parent-ID':parentId},body:JSON.stringify(body),signal:AbortSignal.timeout(185000)});const tests=await Promise.all(Array.from({length:data.parallel},()=>toolChain(call,data.model)));return json(res,{...state(requestLocale),tests});}
+        case '/api/history':return json(res,{history:history.list()});
         case '/api/models':await catalog();statusMessage=message('modelsUpdated',requestLocale);break;
         case '/api/login':{const x=begin(origin+'/auth/callback');pending=x.pending;return json(res,{url:x.url});}
         case '/api/language':prefs.saveLanguage(data.language);requestLocale=resolveLocale(prefs.data.language,data.locale);statusMessage=message('languageSaved',requestLocale);break;
@@ -114,9 +126,9 @@ const server=http.createServer(async(req,res)=>{
       }return json(res,{...state(requestLocale),message:statusMessage});
     }
     if(req.method==='GET'&&url.pathname==='/v1/models'){if(!models.length)await catalog();return json(res,{object:'list',data:models.map(m=>({id:m.slug,object:'model',owned_by:'chatgpt-plan'}))});}
-    if(req.method==='POST'&&url.pathname==='/v1/chat/completions')return await runChat(JSON.parse(await read(req)),res);
+    if(req.method==='POST'&&url.pathname==='/v1/chat/completions')return await runChat(JSON.parse(await read(req)),res,{parentId:/^[a-f0-9-]{36}$/.test(req.headers['x-lmugpt-parent-id']||'')?req.headers['x-lmugpt-parent-id']:null});
     json(res,{error:message('notFound',requestLocale)},404);
-  }catch(e){const info=e.publicInfo?localizeErrorInfo(e.publicInfo,requestLocale):requestErrorInfo(e,{locale:requestLocale});if(res.destroyed)return;if(res.headersSent){res.write('data: '+JSON.stringify({error:{message:info.error,code:info.errorCode}})+'\n\n');res.end();}else json(res,info,400);}
+  }catch(e){const info=e.publicInfo?{...localizeErrorInfo(e.publicInfo,requestLocale),requestId:e.publicInfo.requestId}:requestErrorInfo(e,{locale:requestLocale});if(res.destroyed)return;if(res.headersSent){res.write('data: '+JSON.stringify({error:{message:info.error,code:info.errorCode}})+'\n\n');res.end();}else json(res,info,e.httpStatus||400);}
 });
 server.requestTimeout=200000;
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)server.listen(port,'127.0.0.1',()=>console.log(`Bridge ${version} ready: ${origin}`));

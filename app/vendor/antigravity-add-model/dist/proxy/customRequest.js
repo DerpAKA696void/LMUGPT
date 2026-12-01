@@ -420,6 +420,8 @@ async function runCustomModelRequest(res, primary, originalBody, isStream, allMo
                     catch (error) {
                         throw new UpstreamError(`Invalid model configuration: ${error.message}`, 400, false, 0, false);
                     }
+                    if (url.hostname === '127.0.0.1' && url.port === '57334' && model.name.startsWith('models/chatgpt-plan-'))
+                        headers['X-LMUGPT-Parent-ID'] = requestId;
                     counts.upstreamAttempts += 1;
                     const upstreamStartedAt = Date.now();
                     const upstream = await new Promise((resolve, reject) => {

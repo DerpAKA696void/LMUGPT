@@ -40,10 +40,17 @@ async function ensureBridge(){
 const app=new SidecarApp();
 if(!config){app.page('/',()=>{const locale=localeFor(),t=strings[locale];return new Response('<!doctype html><html lang="'+locale+'"><meta charset="utf-8"><title>Let me use GPT</title><body style="background:#101115;color:#e9ecf4;font:16px system-ui;padding:32px"><h1>Let me use GPT · LMUGPT</h1><p>'+t.install+'</p><p><a style="color:#a7b8ff" target="_blank" rel="noopener" href="https://github.com/DerpAKA696void/LMUGPT/releases/latest">'+t.download+'</a></p><p>'+t.account+'</p></body></html>',{contentType:'text/html; charset=utf-8'});});app.run();}else{
 for(const [route,file,mime] of [['/','index.html','text/html; charset=utf-8'],['/app.js','app.js','application/javascript'],['/i18n.js','i18n.js','application/javascript'],['/styles.css','styles.css','text/css']]){
-  app.page(route,()=>new Response(fs.readFileSync(path.join(config.app,'ui',file),'utf8').replace('__CSRF__',''),{contentType:mime,headers:{'Cache-Control':'no-store'}}));
+  app.page(route,()=>{
+    let content=fs.readFileSync(path.join(config.app,'ui',file),'utf8').replace('__CSRF__','');
+    // Electron plugin:// pages do not reliably support module script loading.
+    // Keep module sources for the browser and serve a self-contained classic script here.
+    if(file==='index.html')content=content.replace('type="module" src="app.js"','defer src="app.js"');
+    if(file==='app.js')content='(()=>{\n'+fs.readFileSync(path.join(config.app,'ui/i18n.js'),'utf8').replace(/^export /gm,'')+'\n'+content.replace(/^import .*?;\r?\n/,'')+'\n})();';
+    return new Response(content,{contentType:mime,headers:{'Cache-Control':'no-store'}});
+  });
 }
-for(const action of ['state','models','login','settings','language','sync','test'])app.api('/api/'+action,async data=>{
-  try{await ensureBridge();const host=JSON.parse(fs.readFileSync(path.join(stateDir,'host.json'),'utf8'));const r=await fetch(base+'/api/'+action,{method:'POST',headers:{Authorization:'Bearer '+host.key,'Content-Type':'application/json'},body:JSON.stringify(data||{}),signal:AbortSignal.timeout(190000)});return new Response(await r.text(),{status:r.status,contentType:'application/json',headers:{'Cache-Control':'no-store'}});}catch(e){return new Response(JSON.stringify(safeError(e,localeFor(data?.locale))),{status:503,contentType:'application/json',headers:{'Cache-Control':'no-store'}});}
+for(const action of ['state','models','login','settings','language','sync','test','history','advanced-test'])app.api('/api/'+action,async data=>{
+  try{await ensureBridge();const host=JSON.parse(fs.readFileSync(path.join(stateDir,'host.json'),'utf8'));const r=await fetch(base+'/api/'+action,{method:'POST',headers:{Authorization:'Bearer '+host.key,'Content-Type':'application/json'},body:JSON.stringify(data||{}),signal:AbortSignal.timeout(380000)});return new Response(await r.text(),{status:r.status,contentType:'application/json',headers:{'Cache-Control':'no-store'}});}catch(e){return new Response(JSON.stringify(safeError(e,localeFor(data?.locale))),{status:503,contentType:'application/json',headers:{'Cache-Control':'no-store'}});}
 },'POST');
 app.run();
 ensureBridge().catch(e=>console.error(safeError(e,localeFor()).error));

@@ -16,12 +16,8 @@ function isDirty(id=selected){return drafts.has(id);}
 function change(patch){const next={...pref(),...patch},old=saved();if(['effort','tier','enabled'].some(k=>next[k]!==old[k]))drafts.set(selected,next);else drafts.delete(selected);renderPrefs();renderList();renderActions();}
 function notice(message='',kind=''){noticeRecord=null;text('noticeText',message);$('notice').hidden=!message;$('notice').className='notice'+(kind?' '+kind:'');}
 function noticeKey(key,kind='',values={}){notice(t(key,values),kind);noticeRecord={key,kind,values};}
-function applyLocale(next){locale=next;translateStatic(locale);$('languageSelect').value=language;renderLanguageHint();if(noticeRecord){const r=noticeRecord;noticeKey(r.key,r.kind,r.values);}if($('helpDialog').open&&currentHelp)renderHelp(currentHelp);}
-function renderLanguageHint(){
- const supported=browserLanguages().some(v=>/^(zh|en)(-|_|$)/i.test(v));
- text('languageHint',language==='auto'?(supported?t('自動：{language}',{language:locale==='zh-TW'?'繁體中文':locale==='zh-CN'?'简体中文':'English'}):t('瀏覽器沒有支援的語言，已改用 English。')):'');
- $('languageHint').hidden=language!=='auto';
-}
+function applyLocale(next){locale=next;translateStatic(locale);renderLanguageHint();if(noticeRecord){const r=noticeRecord;noticeKey(r.key,r.kind,r.values);}if($('helpDialog').open&&currentHelp)renderHelp(currentHelp);}
+function renderLanguageHint(){}
 async function api(action,payload={}){
  const fetcher=window.sidecar?.fetch?window.sidecar.fetch.bind(window.sidecar):window.fetch.bind(window);
  const csrf=document.querySelector('meta[name="bridge-csrf"]').content,headers={'Content-Type':'application/json'};
@@ -58,9 +54,10 @@ function renderActions(){
  $('save').disabled=blocked||!dirty;$('discard').disabled=!!busy||!dirty;text('save',t(busy==='settings'?'儲存中…':'儲存設定'));
  for(const id of ['sync','mobileSync']){$(id).disabled=blocked;text(id,t(busy==='sync'?'同步中…':'同步原生模型選單'));}
  for(const id of ['refresh','mobileRefresh'])$(id).disabled=!!busy;
- $('test').disabled=blocked||data.activeRequests>0;text('test',t(busy==='test'?'正在測試…':'測試連線'));text('testModel',m?.name||t('目前模型'));$('login').disabled=!!busy;$('languageSelect').disabled=!!busy;
+ $('test').disabled=blocked||data.activeRequests>0;text('test',t(busy==='test'?'正在測試…':'測試連線'));text('testModel',m?.name||t('目前模型'));$('login').disabled=!!busy;
 }
 function renderActivity(){
+ renderDiagnostics();
  const r=data.lastRequest,sec=v=>v==null?'—':number(v/1000,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+t('秒');text('ttft',sec(r?.ttftMs));text('duration',sec(r?.durationMs));text('tokens',r?.outputTokens==null?'—':number(r.outputTokens));
  text('activityStatus',data.activeRequests>0?t('處理 {count} 個請求',{count:number(data.activeRequests)}):t('待命'));text('resultStatus',t(r?r.completed?'已完成':'未完成':'尚無紀錄'));$('resultStatus').classList.toggle('good',!!r?.completed);
  text('requestModel',r?(data.models.find(m=>m.id===r.model)?.name||r.model):t('尚未發出請求'));text('requestEffort',r?effortLabel(r.effort):'—');text('actualEffort',r?(r.actualEffort?effortLabel(r.actualEffort):t('服務未回報')):'—');
@@ -85,7 +82,7 @@ async function setLanguage(choice){
  if(busy){if(choice==='auto')pendingAuto=true;return;}
  const target=resolveLocale(choice,browserLanguages());busy='language';epoch++;renderActions();
  try{const result=await api('language',{language:choice,locale:target});data=result;online=true;language=result.preferences?.language||choice;applyLocale(result.locale||target);render();noticeKey('語言已更新，未儲存的模型設定仍保留。');}
- catch(e){$('languageSelect').value=language;notice(e.message||t('連線失敗，請稍後重試。'),'error');}
+ catch(e){notice(e.message||t('連線失敗，請稍後重試。'),'error');}
  finally{finishBusy();}
 }
 function synchronize(){if(drafts.size)return noticeKey('還有 {count} 個模型的設定未儲存。請先儲存或復原，再同步。','error',{count:number(drafts.size)});run('sync');}
@@ -94,7 +91,7 @@ function renderHelp(key){const [title,...paragraphs]=(helpContent[locale]||helpC
 function showHelp(key){currentHelp=key;renderHelp(key);if(!$('helpDialog').open)$('helpDialog').showModal();}
 document.querySelectorAll('[data-help]').forEach(b=>b.onclick=()=>showHelp(b.dataset.help));document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>showView(b.dataset.view));
 $('closeHelp').onclick=$('helpDone').onclick=()=>$('helpDialog').close();$('helpDialog').onclose=()=>{currentHelp='';};$('helpDialog').onclick=e=>{if(e.target===$('helpDialog')){const r=$('helpDialog').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('helpDialog').close();}};
-$('dismissNotice').onclick=()=>notice();$('search').oninput=renderList;$('modelSelect').onchange=e=>choose(e.target.value);$('languageSelect').onchange=e=>setLanguage(e.target.value);
+$('dismissNotice').onclick=()=>notice();$('search').oninput=renderList;$('modelSelect').onchange=e=>choose(e.target.value);
 $('effort').oninput=()=>{const m=model();if(m)change({effort:m.efforts[Number($('effort').value)]});};$('reset').onclick=()=>change({effort:''});$('enabled').onchange=e=>change({enabled:e.target.checked});
 $('discard').onclick=()=>{drafts.delete(selected);render();noticeKey('已復原目前模型的未儲存變更。');};$('save').onclick=()=>run('settings',{model:selected,preference:{...pref()}});
 $('refresh').onclick=$('mobileRefresh').onclick=()=>run('models');$('sync').onclick=$('mobileSync').onclick=synchronize;
@@ -103,10 +100,26 @@ $('login').onclick=async()=>{if(busy)return;try{const b=await api('login');const
 window.addEventListener('beforeunload',e=>{if(drafts.size){e.preventDefault();e.returnValue='';}});
 window.addEventListener('languagechange',()=>{if(language==='auto')void setLanguage('auto');});
 async function refreshState(){
- let next=await api('state');const choice=next.preferences?.language||'auto',resolved=resolveLocale(choice,browserLanguages());
+ let next=await api('state');const choice='auto',resolved=resolveLocale(choice,browserLanguages());
+ if(next.preferences?.language!=='auto')next=await api('language',{language:'auto',locale:resolved});
  if(resolved!==locale||next.locale&&next.locale!==resolved)next=await api('state',{locale:resolved});
  return {next,choice,resolved:next.locale||resolved};
 }
 async function boot(){try{const result=await refreshState();data=result.next;language=result.choice;applyLocale(result.resolved);online=true;initialized=true;render();if(data.signedIn&&!data.models.length)await run('models');}catch{initialized=true;online=false;render();noticeKey('無法連接本機服務。請使用 LMUGPT 捷徑啟動，或重新開啟 Antigravity。','error');}}
+
+setInterval(async()=>{if(busy||!initialized)return;const started=epoch;try{const result=await refreshState();if(started!==epoch)return;const next=result.next,changed=!online||result.resolved!==locale||result.choice!==language||next.signedIn!==data.signedIn||JSON.stringify(next.models)!==JSON.stringify(data.models)||JSON.stringify(next.preferences)!==JSON.stringify(data.preferences);data=next;online=true;language=result.choice;if(result.resolved!==locale)applyLocale(result.resolved);else{renderLanguageHint();}if(changed)render();else{renderActivity();renderActions();text('connection',t(data.signedIn?'ChatGPT 已授權':'尚未授權'));$('connection').classList.toggle('offline',!data.signedIn);}}catch{if(started!==epoch)return;online=false;text('connection',t('連線中斷'));$('connection').classList.add('offline');renderActions();}},10000);
+
+function diagnosticLabels(){return locale==='en'?['Request history (last 200)','All','Export diagnostics','Advanced tool-chain test','Single chain (2 requests)','Two parallel chains (up to 4 requests)','Run advanced test','This uses your subscription allowance: stream → tool call → local echo result → final reply.','Effective routing settings','Not synchronized']:locale==='zh-CN'?['请求历史（最近 200 笔）','全部','导出诊断','进阶工具链测试','单链路（2 次请求）','双并行（最多 4 次请求）','开始进阶测试','会使用订阅额度：流式 → 工具调用 → 本机回显结果 → 最终回复。','有效路由设置','尚未同步']:['請求歷史（最近 200 筆）','全部','匯出診斷','進階工具鏈測試','單鏈路（2 次請求）','雙並行（最多 4 次請求）','開始進階測試','會使用訂閱額度：串流 → 工具呼叫 → 本機回傳結果 → 最終回覆。','有效路由設定','尚未同步'];}
+let diagnosticFilter='all',advancedRunning=false;
+function renderDiagnostics(){
+ const l=diagnosticLabels();let host=$('diagnostics');if(!host){host=node('section',null,'card activity-card');host.id='diagnostics';$('view-activity').append(host);}host.replaceChildren(node('h2',l[0]));
+ const select=node('select');select.setAttribute('aria-label',l[0]);for(const value of ['all','failed','502','503','504']){const o=node('option',value==='all'?l[1]:value);o.value=value;select.append(o);}select.value=diagnosticFilter;select.onchange=()=>{diagnosticFilter=select.value;renderDiagnostics();};host.append(select);
+ const exportButton=node('button',l[2],'secondary-button');exportButton.onclick=async()=>{try{const result=await api('history');const blob=new Blob([JSON.stringify(result,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='LMUGPT-diagnostics.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){notice(e.message,'error');}};host.append(exportButton);
+ const list=node('div');for(const row of [...(data.history||[])].reverse().filter(r=>diagnosticFilter==='all'||diagnosticFilter==='failed'&&!r.completed||String(r.outcomeStatus||r.httpStatus)===diagnosticFilter||String(r.upstreamStatus)===diagnosticFilter)){
+ const details=node('details'),summary=node('summary',`${row.at} · ${row.model} · ${row.outcome} · ${row.httpStatus}`);details.append(summary,node('pre',JSON.stringify(row,null,2)));list.append(details);}host.append(list);
+ let route=$('effectiveRoute');if(!route){route=node('details');route.id='effectiveRoute';$('controls').append(route);}route.replaceChildren(node('summary',l[8]),node('pre',data.routes?.[selected]?JSON.stringify(data.routes[selected],null,2):l[9]));
+ let advanced=$('advancedTest');if(!advanced){advanced=node('section',null,'card test-card');advanced.id='advancedTest';$('view-activity').append(advanced);}advanced.replaceChildren(node('h2',l[3]),node('p',l[7]));
+ for(const count of [1,2]){const b=node('button',count===1?l[4]:l[5],'secondary-button');b.disabled=advancedRunning||!!busy||!selected||!online||!data.signedIn;b.onclick=async()=>{if(isDirty())return noticeKey('目前模型有未儲存變更，請先回「模型與設定」儲存或復原。','error');if(!window.confirm(l[7]+' '+(count===1?l[4]:l[5])))return;advancedRunning=true;renderDiagnostics();try{const result=await api('advanced-test',{model:selected,parallel:count,confirmUsage:true});data=result;render();notice(JSON.stringify(result.tests));}catch(e){notice(e.message,'error');}finally{advancedRunning=false;renderDiagnostics();}};advanced.append(b);}
+}
+
 applyLocale(locale);render();boot();
-setInterval(async()=>{if(busy||!initialized)return;const started=epoch;try{const result=await refreshState();if(started!==epoch)return;const next=result.next,changed=!online||result.resolved!==locale||result.choice!==language||next.signedIn!==data.signedIn||JSON.stringify(next.models)!==JSON.stringify(data.models)||JSON.stringify(next.preferences)!==JSON.stringify(data.preferences);data=next;online=true;language=result.choice;if(result.resolved!==locale)applyLocale(result.resolved);else{$('languageSelect').value=language;renderLanguageHint();}if(changed)render();else{renderActivity();renderActions();text('connection',t(data.signedIn?'ChatGPT 已授權':'尚未授權'));$('connection').classList.toggle('offline',!data.signedIn);}}catch{if(started!==epoch)return;online=false;text('connection',t('連線中斷'));$('connection').classList.add('offline');renderActions();}},10000);
