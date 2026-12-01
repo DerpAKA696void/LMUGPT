@@ -1,0 +1,14 @@
+{
+  "name": "lmugpt",
+  "displayName": "Let me use GPT (LMUGPT)",
+  "version": "0.3.0",
+  "description": "ChatGPT subscription models, reasoning and speed controls for Antigravity.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "DerpAKA696void",
+    "url": "https://github.com/DerpAKA696void"
+  },
+  "suggestedPrompts": [
+    "Open LMUGPT to choose a ChatGPT model and reasoning level"
+  ]
+}

@@ -1,0 +1,58 @@
+// Chat Completions -> Responses, with Antigravity retaining tool execution.
+export function translate(body) {
+  if (!body.model || !Array.isArray(body.messages)) throw new Error('Invalid chat request');
+  const input = [];
+  for (const m of body.messages) {
+    if (m.role === 'tool') {
+      input.push({type:'function_call_output',call_id:m.tool_call_id,output:typeof m.content==='string'?m.content:JSON.stringify(m.content)});
+      continue;
+    }
+    if (m.content) {
+      const role = m.role === 'system' ? 'developer' : m.role;
+      const content = typeof m.content === 'string' ? m.content : m.content.map(p => {
+        if(p.type==='text') return {type:role==='assistant'?'output_text':'input_text',text:p.text};
+        if(p.type==='image_url') return {type:'input_image',image_url:p.image_url.url};
+        throw new Error('Unsupported content type');
+      });
+      input.push({role,content});
+    }
+    for(const t of m.tool_calls||[]) input.push({type:'function_call',call_id:t.id,name:t.function.name,arguments:t.function.arguments});
+  }
+  const out={model:body.model,input,stream:true,store:false};
+  if(body.tools?.length) out.tools=[{type:'namespace',name:'antigravity',description:'Tools executed locally by Antigravity',tools:body.tools.map(t=>({type:'function',name:t.function.name,description:t.function.description,parameters:t.function.parameters,strict:false}))}];
+  if(body.reasoning_effort) out.reasoning={effort:body.reasoning_effort};
+  if(body.service_tier==='priority') out.service_tier='priority';
+  return out;
+}
+export async function* sse(stream) {
+  const decoder=new TextDecoder(); let buffer='';
+  for await(const bytes of stream){
+    buffer=(buffer+decoder.decode(bytes,{stream:true})).replace(/\r\n/g,'\n');
+    let i;
+    while((i=buffer.indexOf('\n\n'))>=0){
+      const block=buffer.slice(0,i);buffer=buffer.slice(i+2);
+      const data=block.split('\n').filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n');
+      if(data && data!=='[DONE]') yield JSON.parse(data);
+    }
+    if(buffer.length>8*1024*1024) throw new Error('Oversized stream event');
+  }
+}
+export function mapper(model) {
+  const calls=new Map();let completed=false;
+  return {get completed(){return completed;},event(e){
+    const chunk=(delta,finish_reason=null)=>({id:'chatcmpl-bridge',object:'chat.completion.chunk',created:Math.floor(Date.now()/1000),model,choices:[{index:0,delta,finish_reason}]});
+    if(e.type==='response.output_text.delta')return chunk({content:e.delta});
+    if(e.type==='response.reasoning_summary_text.delta')return chunk({reasoning_content:e.delta});
+    if(e.type==='response.output_item.added' && e.item.type==='function_call'){
+      const index=calls.size;calls.set(e.item.id,index);
+      return chunk({tool_calls:[{index,id:e.item.call_id,type:'function',function:{name:e.item.name.replace(/^antigravity\./,''),arguments:e.item.arguments||''}}]});
+    }
+    if(e.type==='response.function_call_arguments.delta'){
+      if(!calls.has(e.item_id))throw new Error('Unknown tool call');
+      return chunk({tool_calls:[{index:calls.get(e.item_id),function:{arguments:e.delta}}]});
+    }
+    if(['response.failed','response.incomplete','error'].includes(e.type))throw new Error('Inference did not complete');
+    if(e.type==='response.completed'){completed=true;return {...chunk({},calls.size?'tool_calls':'stop'),usage:e.response?.usage?{prompt_tokens:e.response.usage.input_tokens,completion_tokens:e.response.usage.output_tokens,total_tokens:e.response.usage.total_tokens}:undefined};}
+    return null;
+  }};
+}

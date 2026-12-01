@@ -1,0 +1,12 @@
+node_modules/
+work/
+build/
+*.exe
+*.zip
+*.log
+*.dpapi
+host.json
+runtime.json
+preferences.json
+catalog.json
+last-request.json
