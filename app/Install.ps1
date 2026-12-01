@@ -87,7 +87,7 @@ try {
   $shortcut.WorkingDirectory=$app
   $shortcut.WindowStyle=7
   $shortcut.Save()
-  Start-Process -FilePath $exe -WindowStyle Hidden | Out-Null
+  Start-Process -FilePath $exe -WindowStyle Normal -RedirectStandardOutput (Join-Path $state 'app-launch.log') -RedirectStandardError (Join-Path $state 'app-launch-error.log') | Out-Null
   Start-Process 'http://127.0.0.1:57334/' | Out-Null
   Write-Output 'Installed. Open Antigravity > top-right menu > Plugins > Let me use GPT.'
   exit 0
