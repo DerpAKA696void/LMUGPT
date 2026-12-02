@@ -16,15 +16,22 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 500), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "Let me use GPT · macOS"
+        window.appearance = NSAppearance(named: .darkAqua)
         window.delegate = self
         let view = window.contentView!
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor(calibratedRed: 0.063, green: 0.067, blue: 0.082, alpha: 1).cgColor
         let title = NSTextField(labelWithString: "Let me use GPT")
         title.font = .boldSystemFont(ofSize: 28); title.frame = NSRect(x: 28, y: 432, width: 680, height: 40); view.addSubview(title)
+        title.textColor = .white
         let hint = NSTextField(wrappingLabelWithString: tr("建立獨立的 Antigravity LMUGPT 副本。安裝後從副本開啟 Plugins → LMUGPT。請先儲存工作並關閉既有副本。", "创建独立的 Antigravity LMUGPT 副本。安装后从副本打开 Plugins → LMUGPT。请先保存工作并关闭已有副本。", "Creates a separate Antigravity LMUGPT copy. Open Plugins → LMUGPT in that copy. Save your work and quit an existing copy first."))
         hint.frame = NSRect(x: 28, y: 360, width: 680, height: 60); view.addSubview(hint)
+        hint.textColor = NSColor(calibratedWhite: 0.8, alpha: 1)
         let scroll = NSScrollView(frame: NSRect(x: 28, y: 88, width: 684, height: 255))
         scroll.hasVerticalScroller = true; scroll.borderType = .bezelBorder
         output.isEditable = false; output.isRichText = false; output.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        output.backgroundColor = NSColor(calibratedRed: 0.10, green: 0.11, blue: 0.14, alpha: 1)
+        output.textColor = NSColor(calibratedWhite: 0.93, alpha: 1)
         output.isVerticallyResizable = true; output.isHorizontallyResizable = false
         output.frame = NSRect(origin: .zero, size: scroll.contentSize)
         output.minSize = scroll.contentSize

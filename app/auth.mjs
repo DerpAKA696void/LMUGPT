@@ -1,6 +1,7 @@
+import {authError,verifyIdentity} from './auth-flow.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import {randomBytes,randomUUID,createHash,createPublicKey,verify} from 'node:crypto';
+import {randomBytes,randomUUID,createHash} from 'node:crypto';
 import {statePath} from './platform.mjs';
 import {credentialStore} from './credentials.mjs';
 export const stateDir=statePath();
@@ -16,29 +17,29 @@ let refreshing;
 export function signedIn(){load();return !!saved;}
 function save(data){credentials.save(data);saved=data;}
 async function exchange(params){
-  const r=await fetch('https://auth.openai.com/api/accounts/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...params,resource:'https://api.openai.com/v1'}),signal:AbortSignal.timeout(30000)});
-  if(!r.ok)throw new Error('OpenAI token exchange failed ('+r.status+')');
-  return r.json();
+  let r;try{r=await fetch('https://auth.openai.com/api/accounts/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...params,resource:'https://api.openai.com/v1'}),signal:AbortSignal.timeout(30000)});}catch{throw authError('TOKEN_NETWORK');}
+  if(!r.ok){let body;try{body=await r.json();}catch{}throw authError('TOKEN_HTTP',{status:r.status,oauthCode:typeof body?.error==='string'?body.error:body?.error?.code});}
+  let t;try{t=await r.json();}catch{throw authError('TOKEN_FORMAT');}
+  if(typeof t?.access_token!=='string'||!t.access_token||!Number.isFinite(t.expires_in)||t.expires_in<=0)throw authError('TOKEN_FORMAT');return t;
 }
 export function begin(redirect){
   load();
   const pending={state:randomBytes(24).toString('base64url'),nonce:randomBytes(24).toString('base64url'),verifier:randomBytes(48).toString('base64url'),redirect,created:Date.now(),client:saved?.client_id,subject:saved?.subject};
   const q=new URLSearchParams({client_id:pending.client||'dynamic_agent_client',ext_agent_host_id:host.id,response_type:'code',redirect_uri:redirect,scope:'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct',resource:'https://api.openai.com/v1',state:pending.state,nonce:pending.nonce,code_challenge_method:'S256',code_challenge:createHash('sha256').update(pending.verifier).digest('base64url')});
-  if(!pending.client)q.set('agent_name_hint','Antigravity GPT Subscription Bridge');
+  if(!pending.client)q.set('agent_name_hint','Let me use GPT');
   return {pending,url:'https://auth.openai.com/api/accounts/authorize?'+q};
 }
 export async function finish(q,p){
-  if(!p||Date.now()-p.created>600000||q.get('state')!==p.state)throw new Error('Invalid or expired authorization state');
-  if(q.has('error'))throw new Error('Authorization was declined');
+  if(!p||q.get('state')!==p.state)throw authError('STATE_MISSING');
+  if(Date.now()-p.created>600000)throw authError('STATE_EXPIRED');
+  if(q.has('error'))throw authError('AUTH_DECLINED',{oauthCode:q.get('error')});
   const client=q.get('client_id')||p.client;
-  if(!client||client==='dynamic_agent_client'||(p.client&&client!==p.client)||!q.get('code'))throw new Error('Invalid client registration');
+  if(!client||client==='dynamic_agent_client'||!q.get('code'))throw authError('CLIENT_MISSING');
+  if(p.client&&client!==p.client)throw authError('CLIENT_MISMATCH');
   const t=await exchange({grant_type:'authorization_code',client_id:client,code:q.get('code'),code_verifier:p.verifier,redirect_uri:p.redirect});
-  const [h,b,s]=t.id_token.split('.');const header=JSON.parse(Buffer.from(h,'base64url'));const claims=JSON.parse(Buffer.from(b,'base64url'));
-  const jr=await fetch('https://auth.openai.com/.well-known/jwks.json',{signal:AbortSignal.timeout(15000)});if(!jr.ok)throw new Error('JWKS unavailable');
-  const key=(await jr.json()).keys.find(k=>k.kid===header.kid&&k.kty==='RSA');
-  if(header.alg!=='RS256'||!key||!verify('RSA-SHA256',Buffer.from(h+'.'+b),createPublicKey({key,format:'jwk'}),Buffer.from(s,'base64url')))throw new Error('Invalid ID token signature');
-  if(claims.iss!=='https://auth.openai.com'||![claims.aud].flat().includes(client)||claims.exp<Date.now()/1000||claims.nonce!==p.nonce||!claims.sub||(p.subject&&claims.sub!==p.subject))throw new Error('Invalid ID token claims');
-  if(!t.scope?.split(' ').includes('chatgpt.tokens.use.direct'))throw new Error('ChatGPT plan usage was not granted');
+  let keys;try{const jr=await fetch('https://auth.openai.com/.well-known/jwks.json',{signal:AbortSignal.timeout(15000)});if(!jr.ok)throw new Error();keys=(await jr.json()).keys;if(!Array.isArray(keys))throw new Error();}catch{throw authError('JWKS_UNAVAILABLE');}
+  const claims=verifyIdentity(t.id_token,keys,{client,nonce:p.nonce,subject:p.subject});
+  if(typeof t.scope!=='string'||!t.scope.split(' ').includes('chatgpt.tokens.use.direct'))throw new Error('ChatGPT plan usage was not granted');
   save({...t,client_id:client,subject:claims.sub,expires_at:Date.now()+t.expires_in*1000});
 }
 export async function accessToken(){

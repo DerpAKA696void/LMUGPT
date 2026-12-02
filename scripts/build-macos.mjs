@@ -4,7 +4,7 @@ const root=process.cwd(),source=path.join(root,'app'),version=JSON.parse(fs.read
 const build=path.join(root,'build','mac-'+process.arch);if(fs.existsSync(build))throw new Error('Use a fresh build directory.');
 const app=path.join(build,'Let me use GPT.app'),contents=path.join(app,'Contents'),payload=path.join(contents,'Resources/payload');
 fs.mkdirSync(path.join(contents,'MacOS'),{recursive:true});fs.mkdirSync(payload,{recursive:true});
-for(const file of ['auth.mjs','credentials.mjs','platform.mjs','server.mjs','protocol.mjs','diagnostics.mjs','advanced-test.mjs','settings.mjs','locales.mjs','launch.mjs','package.json','ui','plugin','installer/macos'])fs.cpSync(path.join(source,file),path.join(payload,file),{recursive:true});
+for(const file of ['auth.mjs','auth-flow.mjs','credentials.mjs','platform.mjs','server.mjs','protocol.mjs','diagnostics.mjs','advanced-test.mjs','settings.mjs','locales.mjs','launch.mjs','package.json','ui','plugin','installer/macos'])fs.cpSync(path.join(source,file),path.join(payload,file),{recursive:true});
 const vendor='vendor/antigravity-add-model',vendSrc=path.join(source,vendor),vendDest=path.join(payload,vendor);fs.mkdirSync(vendDest,{recursive:true});
 for(const file of ['dist','scripts','package.json','LICENSE','README.md'])fs.cpSync(path.join(vendSrc,file),path.join(vendDest,file),{recursive:true});
 // Resolve package roots without assuming that package.json is exported.

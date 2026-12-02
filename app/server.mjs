@@ -1,4 +1,5 @@
 import {toolChain} from './advanced-test.mjs';
+import {attemptStore,authPublic} from './auth-flow.mjs';
 import {randomUUID} from 'node:crypto';
 import {routing,historyStore,streamHeaders,heartbeat} from './diagnostics.mjs';
 import http from 'node:http';
@@ -15,7 +16,8 @@ const version='0.7.0-beta.1',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
-let pending,catalogRequest,models=readCache(catalogFile,[]),lastRequest=readCache(metricsFile,null),activeRequests=0;
+const pending=attemptStore();
+let catalogRequest,models=readCache(catalogFile,[]),lastRequest=readCache(metricsFile,null),activeRequests=0;
 if(!Array.isArray(models))models=[];
 models=models.filter(m=>m&&typeof m.slug==='string'&&m.slug.startsWith('gpt-'));
 if(!lastRequest||typeof lastRequest!=='object'||Array.isArray(lastRequest))lastRequest=null;
@@ -27,6 +29,7 @@ async function catalog(){
   return catalogRequest;
 }
 export function requestErrorInfo(error,{timedOut=false,cancelled=false,locale='zh-TW'}={}){
+  const auth=authPublic(error,locale);if(auth&&!timedOut&&!cancelled)return auth;
   const text=String(error?.message||'');
   let errorCode=['EMPTY_RESPONSE','INCOMPLETE_RESPONSE','UPSTREAM_FAILED'].includes(error?.code)?error.code:'REQUEST_FAILED';
   if(timedOut||error?.name==='TimeoutError')errorCode='TIMEOUT';
@@ -54,7 +57,7 @@ async function inference(body,signal,trace){
   return {response:r,effort:payload.reasoning?.effort||'default',tier:payload.service_tier||'default'};
 }
 async function read(req){const chunks=[];let size=0;for await(const b of req){size+=b.length;if(size>16*1024*1024)throw new Error('請求過大');chunks.push(b);}return Buffer.concat(chunks).toString('utf8');}
-function state(locale='zh-TW'){return {version,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests,history:history.list(),routes:readRoutes()};}
+function state(locale='zh-TW'){return {version,platform:process.platform,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests,history:history.list(),routes:readRoutes()};}
 function readRoutes(){try{return Object.fromEntries(JSON.parse(fs.readFileSync(path.join(os.homedir(),'.gemini','antigravity','custom_models.json'),'utf8')).models.filter(m=>m.name.startsWith('models/chatgpt-plan-')).map(m=>[m.externalModelName,{timeout:180000,idleTimeout:30000,maxRetries:0,fallbackModels:[],...routing(m)}]));}catch{return {};}}
 function sync(locale='zh-TW'){
   const enabled=models.filter(m=>prefs.data.models[m.slug]?.enabled!==false);if(!models.length)throw new Error('請先讀取帳號模型');
@@ -100,7 +103,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.headers.host!==`127.0.0.1:${port}`)return json(res,{error:message('invalidHost',requestLocale)},403);
     if(req.headers.origin&&req.headers.origin!==origin)return json(res,{error:message('invalidOrigin',requestLocale)},403);
     const url=new URL(req.url,origin);
-    if(req.method==='GET'&&url.pathname==='/auth/callback'){const p=pending;pending=null;await finish(url.searchParams,p);await catalog();res.writeHead(303,{Location:'/'});return res.end();}
+    if(req.method==='GET'&&url.pathname==='/auth/callback'){const p=pending.take(url.searchParams.get('state'));requestLocale=p.locale||requestLocale;await finish(url.searchParams,p);await catalog();res.writeHead(303,{Location:'/'});return res.end();}
     if(req.method==='GET'&&url.pathname==='/health')return json(res,{service:'antigravity-gpt-subscription-bridge',version,pid:process.pid,signedIn:signedIn(),modelCount:models.length,activeRequests,lastTest:lastRequest});
     if(req.method==='GET'&&url.pathname==='/preload.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end('// Browser mode uses the local bridge directly.');}
     if(req.method==='GET'&&['/','/app.js','/i18n.js','/usage.js','/styles.css'].includes(url.pathname)){
@@ -117,7 +120,7 @@ const server=http.createServer(async(req,res)=>{
         case '/api/advanced-test':{if(![1,2].includes(data.parallel)||data.confirmUsage!==true)throw new Error('Invalid chat request');if(!models.some(m=>m.slug===data.model))throw new Error('找不到模型');const call=(body,parentId)=>fetch(origin+'/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+host.key,'Content-Type':'application/json','X-LMUGPT-Parent-ID':parentId},body:JSON.stringify(body),signal:AbortSignal.timeout(185000)});const tests=await Promise.all(Array.from({length:data.parallel},()=>toolChain(call,data.model)));return json(res,{...state(requestLocale),tests});}
         case '/api/history':return json(res,{history:history.list()});
         case '/api/models':await catalog();statusMessage=message('modelsUpdated',requestLocale);break;
-        case '/api/login':{const x=begin(origin+'/auth/callback');pending=x.pending;return json(res,{url:x.url});}
+        case '/api/login':{const x=begin(origin+'/auth/callback');x.pending.locale=requestLocale;pending.put(x.pending);return json(res,{url:x.url});}
         case '/api/language':prefs.saveLanguage(data.language);requestLocale=resolveLocale(prefs.data.language,data.locale);statusMessage=message('languageSaved',requestLocale);break;
         case '/api/settings':{if(!models.length)await catalog();const m=models.find(m=>m.slug===data.model);if(!m)throw new Error('找不到模型');prefs.save(m,data.preference);statusMessage=message('settingsSaved',requestLocale);break;}
         case '/api/sync':await catalog();statusMessage=message('modelsSynced',requestLocale,{count:sync(requestLocale)});break;

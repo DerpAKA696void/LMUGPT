@@ -66,7 +66,7 @@ function renderActivity(){
  const notes=[];if(r&&!r.completed)notes.push(r.error||t('請求未完成，請重新測試或檢查連線。'));if(r?.requestedTier==='priority'&&r.actualTier&&r.actualTier!=='priority')notes.push(t('快速請求未生效，本次使用服務回報的層級。'));if(r?.testReply)notes.push(t('測試回覆：{reply}',{reply:r.testReply}));text('resultDetail',notes.join(' '));
 }
 function render(){
- text('connection',t(!initialized?'正在連線':!online?'連線中斷':data.signedIn?'ChatGPT 已授權':'尚未授權'));$('connection').classList.toggle('offline',!online||!data.signedIn);text('version','v'+(data.version||'0.5.0')+' · Windows');
+ text('connection',t(!initialized?'正在連線':!online?'連線中斷':data.signedIn?'ChatGPT 已授權':'尚未授權'));$('connection').classList.toggle('offline',!online||!data.signedIn);text('version','v'+(data.version||'0.5.0')+' · '+(data.platform==='darwin'?'macOS':'Windows'));
  if(!data.signedIn&&initialized)$('accountBanner').hidden=false;
  text('accountTitle',t(data.signedIn?'管理 ChatGPT 授權':'連接你的 ChatGPT 訂閱'));text('accountHint',t(data.signedIn?'重新登入後請更新模型清單。':'使用自己的帳號授權，開始選擇模型。'));text('login',t(data.signedIn?'重新授權':'連接 ChatGPT'));
  if(!model())selected=data.models.find(m=>m.id===data.preferences.selectedModel)?.id||data.models[0]?.id||'';
