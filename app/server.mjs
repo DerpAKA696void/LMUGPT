@@ -1,5 +1,5 @@
 import {toolChain} from './advanced-test.mjs';
-import {attemptStore,authPublic} from './auth-flow.mjs';
+import {attemptStore,authPublic,recoverAuthorization} from './auth-flow.mjs';
 import {randomUUID} from 'node:crypto';
 import {routing,historyStore,streamHeaders,heartbeat} from './diagnostics.mjs';
 import http from 'node:http';
@@ -12,7 +12,7 @@ import {host,stateDir,signedIn,begin,finish,accessToken} from './auth.mjs';
 import {translate,sse,mapper} from './protocol.mjs';
 import {capabilities,applyPreference,preferenceStore} from './settings.mjs';
 import {message,resolveLocale,localizeErrorInfo,validationMessageKey} from './locales.mjs';
-const version='0.7.0-beta.1',root=path.dirname(fileURLToPath(import.meta.url));
+const version='0.7.0-beta.2',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
@@ -103,7 +103,16 @@ const server=http.createServer(async(req,res)=>{
     if(req.headers.host!==`127.0.0.1:${port}`)return json(res,{error:message('invalidHost',requestLocale)},403);
     if(req.headers.origin&&req.headers.origin!==origin)return json(res,{error:message('invalidOrigin',requestLocale)},403);
     const url=new URL(req.url,origin);
-    if(req.method==='GET'&&url.pathname==='/auth/callback'){const p=pending.take(url.searchParams.get('state'));requestLocale=p.locale||requestLocale;await finish(url.searchParams,p);await catalog();res.writeHead(303,{Location:'/'});return res.end();}
+    if(req.method==='GET'&&url.pathname==='/auth/callback'){
+      res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Cache-Control','no-store');
+      const p=pending.take(url.searchParams.get('state'));requestLocale=p.locale||requestLocale;
+      try{await finish(url.searchParams,p);}catch(error){
+        const retry=recoverAuthorization(error,url.searchParams,p,host.id);
+        if(!retry)throw error;
+        pending.put(retry.pending);res.writeHead(303,{Location:retry.url});return res.end();
+      }
+      await catalog();res.writeHead(303,{Location:'/'});return res.end();
+    }
     if(req.method==='GET'&&url.pathname==='/health')return json(res,{service:'antigravity-gpt-subscription-bridge',version,pid:process.pid,signedIn:signedIn(),modelCount:models.length,activeRequests,lastTest:lastRequest});
     if(req.method==='GET'&&url.pathname==='/preload.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end('// Browser mode uses the local bridge directly.');}
     if(req.method==='GET'&&['/','/app.js','/i18n.js','/usage.js','/styles.css'].includes(url.pathname)){

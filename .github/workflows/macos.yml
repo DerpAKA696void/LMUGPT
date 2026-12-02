@@ -33,7 +33,9 @@ jobs:
       - name: Build architecture-specific app
         run: node scripts/build-macos.mjs
       - name: Native Keychain, bridge and signing smoke tests
-        run: node scripts/test-macos-runtime.mjs
+        run: |
+          node scripts/test-macos-runtime.mjs
+          LMUGPT_TEST_APP="$PWD/build/mac-${{ matrix.arch }}/Let me use GPT.app/Contents/Resources/payload" node --test app/auth-recovery.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: LMUGPT-macOS-${{ matrix.arch }}

@@ -1,7 +1,7 @@
-import {authError,verifyIdentity} from './auth-flow.mjs';
+import {authError,verifyIdentity,authorizationAttempt} from './auth-flow.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import {randomBytes,randomUUID,createHash} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {statePath} from './platform.mjs';
 import {credentialStore} from './credentials.mjs';
 export const stateDir=statePath();
@@ -24,10 +24,7 @@ async function exchange(params){
 }
 export function begin(redirect){
   load();
-  const pending={state:randomBytes(24).toString('base64url'),nonce:randomBytes(24).toString('base64url'),verifier:randomBytes(48).toString('base64url'),redirect,created:Date.now(),client:saved?.client_id,subject:saved?.subject};
-  const q=new URLSearchParams({client_id:pending.client||'dynamic_agent_client',ext_agent_host_id:host.id,response_type:'code',redirect_uri:redirect,scope:'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct',resource:'https://api.openai.com/v1',state:pending.state,nonce:pending.nonce,code_challenge_method:'S256',code_challenge:createHash('sha256').update(pending.verifier).digest('base64url')});
-  if(!pending.client)q.set('agent_name_hint','Let me use GPT');
-  return {pending,url:'https://auth.openai.com/api/accounts/authorize?'+q};
+  return authorizationAttempt({hostId:host.id,redirect,client:saved?.client_id,subject:saved?.subject});
 }
 export async function finish(q,p){
   if(!p||q.get('state')!==p.state)throw authError('STATE_MISSING');

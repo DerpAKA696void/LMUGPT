@@ -4,7 +4,9 @@ import Foundation
 func tr(_ tw: String, _ cn: String, _ en: String) -> String {
     let tag = Locale.preferredLanguages.first?.lowercased() ?? "en"
     if !tag.hasPrefix("zh") { return en }
-    return tag.contains("hant") || tag.contains("-tw") || tag.contains("-hk") ? tw : cn
+    if tag.contains("hans") { return cn }
+    if tag.contains("hant") { return tw }
+    return tag.contains("-tw") || tag.contains("-hk") || tag.contains("-mo") ? tw : cn
 }
 final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var window: NSWindow!
