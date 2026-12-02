@@ -7,6 +7,12 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 **macOS preview (0.7.0-beta.1):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.1/LMUGPT-macOS-arm64-0.7.0-beta.1.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.1/LMUGPT-macOS-x64-0.7.0-beta.1.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.1/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable remains 0.6.4.
 
+## Account eligibility
+
+ChatGPT plan usage currently requires an **eligible ChatGPT Plus or Pro account**, according to [OpenAI’s SIWC requirements](https://developers.openai.com/siwc/quickstart). Installing LMUGPT does not add subscription allowance or override workspace restrictions. If the OpenAI consent page says the workspace/plan cannot grant the required permissions, shows Upgrade and disables Continue, check the selected account and workspace. Use your existing eligible subscription account; reinstalling LMUGPT does not change account eligibility. `AUTH_DECLINED / access_denied` means authorization was not granted and does not, by itself, distinguish cancellation from an account/workspace restriction.
+
+**繁體中文：** 目前需要符合資格的 ChatGPT Plus／Pro 帳號。若官方授權頁顯示無法使用目前工作區與方案、只能升級且無法繼續，請核對登入帳號與工作區，或改用已有訂閱的帳號。插件不會提供額外訂閱額度，也不能開通受限制的權限。
+
 ## Download and install
 
 Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.4/LMUGPT-Setup-0.6.4.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
