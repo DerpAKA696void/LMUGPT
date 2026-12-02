@@ -37,6 +37,24 @@ static class InstallerLanguage {
 }
 
 static class InstallerProcess {
+  public static ProcessStartInfo PowerShell(string script, params string[] switches) {
+    // Scope execution policy to this child process. Group Policy still takes precedence.
+    // Initialize UTF-8 before loading the file so even script-load errors are readable.
+    string command="$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false);$OutputEncoding=[Console]::OutputEncoding;$global:LASTEXITCODE=0;try { & '"+Path.GetFullPath(script).Replace("'","''")+"'";
+    foreach(string option in switches) {
+      if(String.IsNullOrEmpty(option))continue;
+      if(option!="-CheckOnly"&&option!="-DeleteData"&&option!="-RestoreIntegration")throw new ArgumentException("Unsupported installer switch");
+      command+=" "+option;
+    }
+    command+="; $ok=$?; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; if (-not $ok) { exit 1 }; exit 0 } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }";
+    string executable=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"WindowsPowerShell","v1.0","powershell.exe");
+    var info=new ProcessStartInfo(executable,"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand "+Convert.ToBase64String(Encoding.Unicode.GetBytes(command)));
+    info.UseShellExecute=false;info.CreateNoWindow=true;info.RedirectStandardOutput=true;info.RedirectStandardError=true;
+    info.StandardOutputEncoding=Encoding.UTF8;info.StandardErrorEncoding=Encoding.UTF8;info.WorkingDirectory=Path.GetDirectoryName(Path.GetFullPath(script));
+    // Let Windows PowerShell build its own module paths; a PowerShell 7 parent may export incompatible ones.
+    info.EnvironmentVariables.Remove("PSModulePath");
+    return info;
+  }
   public static int Run(ProcessStartInfo info, Action<string> writeLine) {
     using(Process p=new Process()) {
       int outputEnded=0,errorEnded=0;
@@ -61,7 +79,7 @@ static class InstallerProcess {
 class SetupForm : Form {
   static readonly string language=InstallerLanguage.Resolve(CultureInfo.CurrentUICulture.Name);
   static string T(string key){return InstallerLanguage.Text(key,language);}
-  TextBox log = new TextBox(); Label status = new Label(); Button close = new Button(); bool finished; static bool checkOnly; StringBuilder transcript = new StringBuilder();
+  TextBox log = new TextBox(); Label status = new Label(); Button close = new Button(); bool finished; static bool checkOnly; static int resultCode=1; StringBuilder transcript = new StringBuilder();
   public SetupForm() {
     Text = T("title"); ClientSize = new Size(660,430); StartPosition = FormStartPosition.CenterScreen;
     BackColor = Color.FromArgb(16,17,21); ForeColor = Color.FromArgb(235,237,244); Font = new Font("Microsoft JhengHei UI",10);
@@ -93,10 +111,10 @@ class SetupForm : Form {
           using(Stream source=entry.Open())using(FileStream dest=File.Create(target)){source.CopyTo(dest);}
         }
       }
-      ProcessStartInfo info=new ProcessStartInfo("powershell.exe","-NoProfile -NonInteractive -File \""+Path.Combine(folder,"Install.ps1")+"\""+(checkOnly?" -CheckOnly":""));
-      info.UseShellExecute=false;info.CreateNoWindow=true;info.RedirectStandardOutput=true;info.RedirectStandardError=true;info.StandardOutputEncoding=Encoding.UTF8;info.StandardErrorEncoding=Encoding.UTF8;info.WorkingDirectory=folder;
+      ProcessStartInfo info=InstallerProcess.PowerShell(Path.Combine(folder,"Install.ps1"),checkOnly?"-CheckOnly":"");
       int exitCode=InstallerProcess.Run(info,Line);
       if(exitCode!=0)throw new Exception(String.Format(T("failedCode"),exitCode));
+      resultCode=0;
       Line(checkOnly?"CHECK_OK":"INSTALL_OK");
       Ui(()=>{status.Text=checkOnly?T("checked"):T("installed");status.ForeColor=Color.FromArgb(143,223,197);});
     }catch(Exception ex){Line(ex.Message);Ui(()=>{status.Text=T("failed");status.ForeColor=Color.FromArgb(255,159,159);});}
@@ -105,5 +123,5 @@ class SetupForm : Form {
       Ui(()=>{finished=true;close.Enabled=true;if(checkOnly)Close();});
     }
   }
-  [STAThread] static void Main(string[] args){checkOnly=Array.IndexOf(args,"--check-only")>=0;Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new SetupForm());}
+  [STAThread] static int Main(string[] args){checkOnly=Array.IndexOf(args,"--check-only")>=0;Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new SetupForm());return resultCode;}
 }

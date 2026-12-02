@@ -26,7 +26,7 @@ class UninstallForm : Form {
   }
   void Line(string value){if(value==null||IsDisposed)return;try{BeginInvoke((Action)(()=>{if(!IsDisposed)log.AppendText(value+Environment.NewLine);}));}catch(InvalidOperationException){}}
   static int Run(string folder,bool check,bool purge,bool restore,Action<string> write){try{
-    var info=new ProcessStartInfo("powershell.exe","-NoProfile -NonInteractive -File \""+Path.Combine(folder,"Uninstall.ps1")+"\""+(check?" -CheckOnly":"")+(purge?" -DeleteData":"")+(restore?" -RestoreIntegration":""));info.UseShellExecute=false;info.CreateNoWindow=true;info.RedirectStandardOutput=true;info.RedirectStandardError=true;return InstallerProcess.Run(info,write);
+    var info=InstallerProcess.PowerShell(Path.Combine(folder,"Uninstall.ps1"),check?"-CheckOnly":"",purge?"-DeleteData":"",restore?"-RestoreIntegration":"");return InstallerProcess.Run(info,write);
   }catch(Exception e){write(e.Message);return 1;}}
   [STAThread] static int Main(string[] args){
     bool worker=Array.IndexOf(args,"--worker")>=0,check=Array.IndexOf(args,"--check-only")>=0;
