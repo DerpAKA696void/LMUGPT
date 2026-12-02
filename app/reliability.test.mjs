@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';
 import {setTimeout as delay} from 'node:timers/promises';
 import {mapper} from './protocol.mjs';import {routing,historyStore} from './diagnostics.mjs';import {toolChain} from './advanced-test.mjs';
-const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lmugpt-reliability-'));process.env.LOCALAPPDATA=dir;
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lmugpt-reliability-'));process.env.LOCALAPPDATA=dir;if(process.platform==='darwin')process.env.HOME=dir;
 const {runChat}=await import('./server.mjs');after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 test('sync preserves routing including zero values and fallback lists without copying credentials',()=>{assert.deepEqual(routing({idleTimeout:60000,timeout:90000,maxRetries:0,fallbackModels:['other'],apiKey:'secret'}),{timeout:90000,idleTimeout:60000,maxRetries:0,fallbackModels:['other']});});
 test('bounded history survives reopen and excludes prompt, tools, replies and credentials',()=>{const file=path.join(dir,'history.json'),h=historyStore(file,3);for(let i=0;i<5;i++)h.add({id:String(i),completed:i%2===0,prompt:'SECRET',tools:['SECRET'],testReply:'SECRET',apiKey:'SECRET'});assert.deepEqual(historyStore(file,3).list().map(r=>r.id),['2','3','4']);assert.ok(!fs.readFileSync(file,'utf8').includes('SECRET'));});

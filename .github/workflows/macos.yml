@@ -1,0 +1,43 @@
+name: macOS preview packages
+on:
+  push:
+    branches: [feat/macos]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.21.0
+      - name: Install locked development dependencies
+        run: npm ci --ignore-scripts --prefix app/vendor/antigravity-add-model
+      - name: Bridge and installer tests
+        run: |
+          npm test --prefix app
+          node --test app/platform.test.mjs app/installer/macos/manage.test.mjs
+          cd app/vendor/antigravity-add-model
+          npx vitest run src/__tests__/macos-clone.test.ts src/__tests__/deployment.test.ts
+      - name: Build architecture-specific app
+        run: node scripts/build-macos.mjs
+      - name: Native Keychain, bridge and signing smoke tests
+        run: node scripts/test-macos-runtime.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LMUGPT-macOS-${{ matrix.arch }}
+          path: |
+            build/mac-${{ matrix.arch }}/*.zip
+            build/mac-${{ matrix.arch }}/*.sha256
+          if-no-files-found: error

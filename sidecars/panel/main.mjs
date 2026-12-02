@@ -1,18 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {SidecarApp,Response} from 'sidecar_sdk';
 const here=path.dirname(fileURLToPath(import.meta.url));
 let config=null;
-const stateRoot=path.join(process.env.LOCALAPPDATA||process.cwd(),'AntigravityGptBridge');
-try{config=JSON.parse(fs.readFileSync(path.join(here,'runtime.json'),'utf8'));}catch{try{const install=JSON.parse(fs.readFileSync(path.join(stateRoot,'installation.json'),'utf8'));config={app:install.app,node:path.join(install.app,'runtime/node.exe')};}catch{}}
+const stateRoot=process.platform==='darwin'?path.join(os.homedir(),'Library','Application Support','AntigravityGptBridge'):path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),'AppData','Local'),'AntigravityGptBridge');
+try{config=JSON.parse(fs.readFileSync(path.join(here,'runtime.json'),'utf8'));}catch{try{const install=JSON.parse(fs.readFileSync(path.join(stateRoot,'installation.json'),'utf8'));config={app:install.app,node:path.join(install.app,'runtime',process.platform==='win32'?'node.exe':'node')};}catch{}}
 const base='http://127.0.0.1:57334';
 const stateDir=stateRoot;
 const strings={
-  en:{install:'Install the Windows bridge runtime, then reopen Antigravity.',download:'Download the one-click installer',account:'Authorize with your own ChatGPT account after installation. The installer checks supported versions.',missing:'Install the Windows runtime from LMUGPT GitHub Releases first.',start:'The bridge could not start. Run the installer again.',failed:'The bridge is unavailable. Reopen the panel or run the installer again.'},
-  'zh-TW':{install:'請先安裝 Windows 橋接執行環境，再重新開啟 Antigravity。',download:'下載一鍵安裝檔',account:'安裝後使用自己的 ChatGPT 帳號授權；支援版本由安裝程式檢查。',missing:'請先從 LMUGPT GitHub Releases 安裝 Windows 執行環境。',start:'橋接服務無法啟動，請重新執行安裝程式。',failed:'無法連接橋接服務，請重新開啟面板或執行安裝程式。'},
-  'zh-CN':{install:'请先安装 Windows 桥接运行环境，再重新打开 Antigravity。',download:'下载一键安装程序',account:'安装后使用自己的 ChatGPT 账号授权；支持版本由安装程序检查。',missing:'请先从 LMUGPT GitHub Releases 安装 Windows 运行环境。',start:'桥接服务无法启动，请重新运行安装程序。',failed:'无法连接桥接服务，请重新打开面板或运行安装程序。'}
+  en:{install:'Install the bridge runtime for your operating system, then reopen Antigravity.',download:'Download the one-click installer',account:'Authorize with your own ChatGPT account after installation. The installer checks supported versions.',missing:'Install the bridge runtime from LMUGPT GitHub Releases first.',start:'The bridge could not start. Run the installer again.',failed:'The bridge is unavailable. Reopen the panel or run the installer again.'},
+  'zh-TW':{install:'請先安裝 橋接執行環境，再重新開啟 Antigravity。',download:'下載一鍵安裝檔',account:'安裝後使用自己的 ChatGPT 帳號授權；支援版本由安裝程式檢查。',missing:'請先從 LMUGPT GitHub Releases 安裝 橋接執行環境。',start:'橋接服務無法啟動，請重新執行安裝程式。',failed:'無法連接橋接服務，請重新開啟面板或執行安裝程式。'},
+  'zh-CN':{install:'请先安装 桥接运行环境，再重新打开 Antigravity。',download:'下载一键安装程序',account:'安装后使用自己的 ChatGPT 账号授权；支持版本由安装程序检查。',missing:'请先从 LMUGPT GitHub Releases 安装 桥接运行环境。',start:'桥接服务无法启动，请重新运行安装程序。',failed:'无法连接桥接服务，请重新打开面板或运行安装程序。'}
 };
 function localeFor(requested){
   try{const language=JSON.parse(fs.readFileSync(path.join(stateDir,'preferences.json'),'utf8')).language;if(['en','zh-TW','zh-CN'].includes(language))return language;}catch{}

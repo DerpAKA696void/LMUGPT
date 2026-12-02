@@ -5,10 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 // Import with isolated empty state: never read the user's OAuth file or start a server.
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'lmugpt-metrics-'));
-const previous=process.env.LOCALAPPDATA;process.env.LOCALAPPDATA=temporary;
+const previous=process.env.LOCALAPPDATA,previousHome=process.env.HOME;process.env.LOCALAPPDATA=temporary;if(process.platform==='darwin')process.env.HOME=temporary;
 const {requestErrorInfo,responseMetrics}=await import('./server.mjs');
 if(previous===undefined)delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=previous;
-after(()=>{fs.unlinkSync(path.join(temporary,'AntigravityGptBridge','host.json'));fs.rmdirSync(path.join(temporary,'AntigravityGptBridge'));fs.rmdirSync(temporary);});
+if(previousHome===undefined)delete process.env.HOME;else process.env.HOME=previousHome;
+after(()=>fs.rmSync(temporary,{recursive:true}));
 test('service-reported effort and tier are distinct from requested settings',()=>{
   const metrics=responseMetrics({service_tier:'default',reasoning:{effort:'medium'},usage:{input_tokens:18,output_tokens:9,input_tokens_details:{cached_tokens:0},output_tokens_details:{reasoning_tokens:3}}});
   assert.deepEqual(metrics,{actualTier:'default',actualEffort:'medium',inputTokens:18,outputTokens:9,reasoningTokens:3,cachedInputTokens:0});

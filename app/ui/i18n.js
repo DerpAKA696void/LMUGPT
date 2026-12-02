@@ -24,7 +24,7 @@ export const messages=Object.fromEntries(supportedLocales.map(locale=>[locale,Ob
 export function translate(locale,key,values={}){return (messages[locale]?.[key]??messages.en[key]??key).replace(/\{(\w+)\}/g,(match,name)=>values[name]??match);}
 export const helpContent={
  'zh-TW':{
-  subscription:['訂閱與帳號授權','LMUGPT 透過 OpenAI 的登入授權，使用你目前 ChatGPT 帳號可用的模型與訂閱額度。每個人使用自己的帳號。','授權以 Windows DPAPI 加密保存在這台電腦。模型與限制依帳號而定；「已授權」不代表還有可用額度。'],
+  subscription:['訂閱與帳號授權','LMUGPT 透過 OpenAI 的登入授權，使用你目前 ChatGPT 帳號可用的模型與訂閱額度。每個人使用自己的帳號。','授權透過 Windows DPAPI 或 macOS Keychain 保存在這台電腦。模型與限制依帳號而定；「已授權」不代表還有可用額度。'],
   effort:['思考強度真的有作用嗎？','有。儲存後，LMUGPT 會把選定強度傳到下一次此模型的推理請求。低或中等強度適合一般任務；難題可嘗試提高。更高強度可能增加等待時間與用量，不保證答案更好。','「模型預設」表示不指定強度，由服務決定。測試頁會分開顯示請求設定與服務回報；沒有回報時會明確標示。'],
   speed:['思考強度與服務速度','思考強度是要求模型投入多少推理；服務速度是選擇服務層級，可以分別設定。','快速模式請求 priority 服務，可能增加用量，也可能回退標準層級。請查看測試頁的實際回報。延遲也受任務、網路與負載影響，單次測試不能代表模型排名。'],
   sync:['儲存與同步的差別','儲存設定：保存目前模型的強度與速度，下一次請求就會套用。同步原生模型選單：將已啟用模型加入 Antigravity。調整可見狀態後，先儲存再同步。','這個面板選的是要編輯設定的模型。開始對話前，仍須在 Antigravity 輸入框選擇對應模型。'],
@@ -33,7 +33,7 @@ export const helpContent={
   quickstart:['從選模型到開始工作','1. 連接 ChatGPT 並更新模型。模型定位來自帳號清單；選用提示由 LMUGPT 整理。\n2. 選擇模型，調整強度與速度，儲存設定。切換模型或語言會保留草稿，重新整理頁面前請先儲存。','3. 首次使用或更改模型可見狀態後，同步原生模型選單。\n4. 在 Antigravity 輸入框選擇 ChatGPT 訂閱模型。旁邊的「？」可查看模型資訊與上下文提示。']
  },
  'zh-CN':{
-  subscription:['订阅与账号授权','LMUGPT 通过 OpenAI 登录授权，使用当前 ChatGPT 账号可用的模型与订阅额度。每个人使用自己的账号。','授权通过 Windows DPAPI 加密保存在本机。模型与限制取决于账号；“已授权”不代表还有可用额度。'],
+  subscription:['订阅与账号授权','LMUGPT 通过 OpenAI 登录授权，使用当前 ChatGPT 账号可用的模型与订阅额度。每个人使用自己的账号。','授权通过 Windows DPAPI 或 macOS Keychain 保存在本机。模型与限制取决于账号；“已授权”不代表还有可用额度。'],
   effort:['思考强度真的有作用吗？','有。保存后，LMUGPT 会把所选强度发送到此模型的下一次推理请求。低或中等强度适合一般任务；难题可以尝试提高。更高强度可能增加等待时间与用量，不保证答案更好。','“模型默认”表示不指定强度，由服务决定。测试页会分别显示请求设置与服务返回值；没有返回时会明确标注。'],
   speed:['思考强度与服务速度','思考强度决定要求模型投入多少推理；服务速度用于选择服务层级，两者可以分别设置。','快速模式请求 priority 服务，可能增加用量，也可能回退标准层级。请查看测试页的实际返回值。延迟还受任务、网络和负载影响，单次测试不能代表模型排名。'],
   sync:['保存与同步的区别','保存设置：保存当前模型的强度与速度，下一次请求就会应用。同步原生模型菜单：将已启用模型加入 Antigravity。调整可见状态后，先保存再同步。','在此面板选择的是要编辑设置的模型。开始对话前，仍需在 Antigravity 输入框中选择对应模型。'],
@@ -42,7 +42,7 @@ export const helpContent={
   quickstart:['从选择模型到开始工作','1. 连接 ChatGPT 并更新模型。模型定位来自账号列表，选用提示由 LMUGPT 整理。\n2. 选择模型，调整强度与速度，保存设置。切换模型或语言会保留草稿，刷新页面前请先保存。','3. 首次使用或更改模型可见状态后，同步原生模型菜单。\n4. 在 Antigravity 输入框中选择 ChatGPT 订阅模型。旁边的“？”可查看模型信息与上下文提示。']
  },
  en:{
-  subscription:['Subscription and account authorization','LMUGPT uses OpenAI sign-in authorization to access models and subscription allowance available to your ChatGPT account. Each person signs in with their own account.','Authorization is encrypted on this computer using Windows DPAPI. Models and limits depend on the account. “Authorized” does not mean allowance is still available.'],
+  subscription:['Subscription and account authorization','LMUGPT uses OpenAI sign-in authorization to access models and subscription allowance available to your ChatGPT account. Each person signs in with their own account.','Authorization is stored locally using Windows DPAPI or macOS Keychain. Models and limits depend on the account. “Authorized” does not mean allowance is still available.'],
   effort:['Does reasoning effort actually work?','Yes. Once saved, LMUGPT sends the selected effort with this model’s next inference request. Low or medium is useful for everyday tasks; try a higher setting for harder problems. Higher effort may take longer and use more allowance, without guaranteeing a better answer.','Model default leaves effort unspecified for the service to decide. The test view separates requested settings from values reported by the service and explicitly marks missing reports.'],
   speed:['Reasoning effort and service speed','Reasoning effort requests how much reasoning the model should use. Service speed selects a service tier. They can be configured independently.','Fast requests priority service. It may use more allowance or fall back to Standard. Check the actual reported tier in the test view. Latency also depends on the task, network, and load; one test is not a model ranking.'],
   sync:['Saving and syncing','Save settings stores this model’s effort and speed for its next request. Sync native model menu adds enabled models to Antigravity. After changing visibility, save first, then sync.','Selecting a model in this panel chooses which settings to edit. Before starting a conversation, select the corresponding model in the Antigravity composer.'],
