@@ -2,6 +2,7 @@ import fs from 'node:fs';import os from 'node:os';import path from 'node:path';i
 const root=process.cwd(),app=path.join(root,'build','mac-'+process.arch,'Let me use GPT.app'),payload=path.join(app,'Contents/Resources/payload'),helper=path.join(payload,'runtime/lmugpt-keychain'),account='urn:uuid:'+randomUUID();
 const temp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'lmugpt-mac-runtime-')));let bridge;
 try{
+ execFileSync(path.join(app,'Contents/MacOS/LMUGPT'),['--ui-smoke',path.join(root,'build','mac-'+process.arch,'manager.png')],{timeout:30000});console.log('PASS AppKit manager window rendered without installation');
  const run=(action,input)=>execFileSync(helper,[action,account],{input,encoding:'utf8',timeout:15000,stdio:['pipe','pipe','pipe']});
  assert.throws(()=>run('get'),e=>e.status===3);run('set','{"fixture":"first"}');assert.equal(JSON.parse(run('get')).fixture,'first');run('set','{"fixture":"updated"}');assert.equal(JSON.parse(run('get')).fixture,'updated');run('delete');assert.throws(()=>run('get'),e=>e.status===3);console.log('PASS native Keychain create/read/update/delete');
  const state=path.join(temp,'Library/Application Support/AntigravityGptBridge');

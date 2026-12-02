@@ -49,6 +49,7 @@ export function removalPlan(c,readId=bundleId){
 }
 export function removeFiles(plan,purge=false){
   const {c,models}=removalPlan(plan.c,plan.readId);
+  if(purge)safe(c.support,c.profile,true);
   if(models){safe(path.dirname(c.models),c.models+'.tmp');write(c.models,models);}
   for(const [parent,target] of [[c.plugins,c.plugin],[c.apps,c.clone],[c.apps,c.manager],[c.support,c.runtime]])if(exists(target))fs.rmSync(safe(parent,target,true),{recursive:true});
   if(purge){if(exists(c.profile))fs.rmSync(safe(c.support,c.profile,true),{recursive:true});fs.rmSync(safe(c.support,c.state,true),{recursive:true});}

@@ -40,4 +40,5 @@ jobs:
           path: |
             build/mac-${{ matrix.arch }}/*.zip
             build/mac-${{ matrix.arch }}/*.sha256
+            build/mac-${{ matrix.arch }}/*.png
           if-no-files-found: error

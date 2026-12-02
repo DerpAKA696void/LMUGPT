@@ -5,6 +5,8 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 **Windows x64 · tested with Antigravity 2.37.0 · experimental independent integration.**
 
+**macOS preview:** Apple Silicon and Intel support is being validated on the `feat/macos` branch. See [MACOS.md](MACOS.md) for the separate app-copy workflow, Keychain storage, requirements and notarization limitations. Windows users should use stable 0.6.2.
+
 ## Download and install
 
 Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.2/LMUGPT-Setup-0.6.2.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.

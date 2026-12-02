@@ -26,6 +26,11 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate {
         scroll.hasVerticalScroller = true; scroll.borderType = .bezelBorder
         output.isEditable = false; output.isRichText = false; output.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         output.isVerticallyResizable = true; output.isHorizontallyResizable = false
+        output.frame = NSRect(origin: .zero, size: scroll.contentSize)
+        output.minSize = scroll.contentSize
+        output.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        output.autoresizingMask = [.width]
+        output.textContainer?.containerSize = NSSize(width: scroll.contentSize.width, height: CGFloat.greatestFiniteMagnitude)
         output.textContainer?.widthTracksTextView = true
         scroll.documentView = output; view.addSubview(scroll)
         output.string = tr("macOS 預覽版：使用 Keychain 保存授權。應用程式採本機簽章，尚未經 Apple 公證。", "macOS 预览版：使用 Keychain 保存授权。应用程序采用本机签名，尚未经过 Apple 公证。", "macOS preview: authorization uses Keychain. Applications are ad-hoc signed and are not Apple-notarized.")
@@ -33,6 +38,16 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate {
         uninstall.frame = NSRect(x: 28, y: 28, width: 190, height: 36); uninstall.bezelStyle = .rounded; uninstall.target = self; uninstall.action = #selector(doUninstall)
         view.addSubview(install); view.addSubview(uninstall)
         window.center(); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        // CI renders only this app's content; it never installs, signs in or captures the desktop.
+        if let index = CommandLine.arguments.firstIndex(of: "--ui-smoke"), CommandLine.arguments.count > index + 1 {
+            let destination = CommandLine.arguments[index + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
+                view.cacheDisplay(in: view.bounds, to: bitmap)
+                guard let png = bitmap.representation(using: .png, properties: [:]) else { exit(1) }
+                do { try png.write(to: URL(fileURLWithPath: destination)); exit(0) } catch { exit(1) }
+            }
+        }
     }
     func windowShouldClose(_ sender: NSWindow) -> Bool { return !running }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { return true }
