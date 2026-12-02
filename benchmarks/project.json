@@ -1,0 +1,7 @@
+{
+  "name": "cart-pricing",
+  "files": {
+    "README.txt": "Implement function summarizeCart(items, discountPct=0). items is an array of {priceCents,quantity}, both nonnegative safe integers; discountPct is an integer from 0 to 100. Invalid numbers must throw RangeError. Sum priceCents*quantity into subtotalCents. discountCents=floor(subtotalCents*discountPct/100). net=subtotalCents-discountCents. shippingCents=0 when net=0 or net>=10000; otherwise 500. totalCents=net+shippingCents. Return exactly those four Cents fields. Do not mutate items. Implement a plain JS function, no imports/exports, no IO.",
+    "cart.js": "function summarizeCart(items, discountPct=0){return {totalCents:0};}"
+  }
+}
