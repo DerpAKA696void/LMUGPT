@@ -39,13 +39,13 @@ async function ensureBridge(){
 }
 const app=new SidecarApp();
 if(!config){app.page('/',()=>{const locale=localeFor(),t=strings[locale];return new Response('<!doctype html><html lang="'+locale+'"><meta charset="utf-8"><title>Let me use GPT</title><body style="background:#101115;color:#e9ecf4;font:16px system-ui;padding:32px"><h1>Let me use GPT · LMUGPT</h1><p>'+t.install+'</p><p><a style="color:#a7b8ff" target="_blank" rel="noopener" href="https://github.com/DerpAKA696void/LMUGPT/releases/latest">'+t.download+'</a></p><p>'+t.account+'</p></body></html>',{contentType:'text/html; charset=utf-8'});});app.run();}else{
-for(const [route,file,mime] of [['/','index.html','text/html; charset=utf-8'],['/app.js','app.js','application/javascript'],['/i18n.js','i18n.js','application/javascript'],['/styles.css','styles.css','text/css']]){
+for(const [route,file,mime] of [['/','index.html','text/html; charset=utf-8'],['/app.js','app.js','application/javascript'],['/i18n.js','i18n.js','application/javascript'],['/usage.js','usage.js','application/javascript'],['/styles.css','styles.css','text/css']]){
   app.page(route,()=>{
     let content=fs.readFileSync(path.join(config.app,'ui',file),'utf8').replace('__CSRF__','');
     // Electron plugin:// pages do not reliably support module script loading.
     // Keep module sources for the browser and serve a self-contained classic script here.
     if(file==='index.html')content=content.replace('type="module" src="app.js"','defer src="app.js"');
-    if(file==='app.js')content='(()=>{\n'+fs.readFileSync(path.join(config.app,'ui/i18n.js'),'utf8').replace(/^export /gm,'')+'\n'+content.replace(/^import .*?;\r?\n/,'')+'\n})();';
+    if(file==='app.js')content='(()=>{\n'+fs.readFileSync(path.join(config.app,'ui/i18n.js'),'utf8').replace(/^export /gm,'')+'\n'+fs.readFileSync(path.join(config.app,'ui/usage.js'),'utf8').replace(/^export /gm,'')+'\n'+content.replace(/^import .*?;\r?\n/gm,'')+'\n})();';
     return new Response(content,{contentType:mime,headers:{'Cache-Control':'no-store'}});
   });
 }

@@ -54,7 +54,7 @@ export function mapper(model) {
     if(['response.failed','response.incomplete','error'].includes(e.type)){
       const error=new Error('Inference did not complete');error.code=e.type==='response.incomplete'?'INCOMPLETE_RESPONSE':'UPSTREAM_FAILED';
       const reason=e.response?.incomplete_details?.reason||e.response?.error?.code||e.error?.code;
-      error.reason=['max_output_tokens','content_filter','server_error','rate_limit_exceeded','invalid_prompt','insufficient_quota'].includes(reason)?reason:'unspecified';throw error;
+      error.reason=['max_output_tokens','content_filter','server_error','rate_limit_exceeded','invalid_prompt','insufficient_quota','subscription_sharing_usage_limit_exceeded','subscription_sharing_usage_unavailable'].includes(reason)?reason:'unspecified';throw error;
     }
     if(e.type==='response.completed'){if(!hasOutput&&!calls.size){const error=new Error('Empty response');error.code='EMPTY_RESPONSE';throw error;}completed=true;return {...chunk({},calls.size?'tool_calls':'stop'),usage:e.response?.usage?{prompt_tokens:e.response.usage.input_tokens,completion_tokens:e.response.usage.output_tokens,total_tokens:e.response.usage.total_tokens}:undefined};}
     return null;

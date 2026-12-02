@@ -1,3 +1,4 @@
+import {usagePreview} from './usage.js';
 import {resolveLocale,translate,helpContent,createStaticTranslator} from './i18n.js';
 const $=id=>document.getElementById(id),browserLanguages=()=>navigator.languages?.length?navigator.languages:[navigator.language||'en'];
 let language='auto',locale=resolveLocale('auto',browserLanguages());
@@ -13,7 +14,7 @@ function model(){return data.models.find(m=>m.id===selected);}
 function saved(id=selected){return {effort:'',tier:'default',enabled:true,...data.preferences.models[id]};}
 function pref(id=selected){return drafts.get(id)||saved(id);}
 function isDirty(id=selected){return drafts.has(id);}
-function change(patch){const next={...pref(),...patch},old=saved();if(['effort','tier','enabled'].some(k=>next[k]!==old[k]))drafts.set(selected,next);else drafts.delete(selected);renderPrefs();renderList();renderActions();}
+function change(patch){const next={...pref(),...patch},old=saved();if(['effort','tier','enabled'].some(k=>next[k]!==old[k]))drafts.set(selected,next);else drafts.delete(selected);renderPrefs();renderList();renderActions();renderUsage();}
 function notice(message='',kind=''){noticeRecord=null;text('noticeText',message);$('notice').hidden=!message;$('notice').className='notice'+(kind?' '+kind:'');}
 function noticeKey(key,kind='',values={}){notice(t(key,values),kind);noticeRecord={key,kind,values};}
 function applyLocale(next){locale=next;translateStatic(locale);renderLanguageHint();if(noticeRecord){const r=noticeRecord;noticeKey(r.key,r.kind,r.values);}if($('helpDialog').open&&currentHelp)renderHelp(currentHelp);}
@@ -57,7 +58,7 @@ function renderActions(){
  $('test').disabled=blocked||data.activeRequests>0;text('test',t(busy==='test'?'正在測試…':'測試連線'));text('testModel',m?.name||t('目前模型'));$('login').disabled=!!busy;
 }
 function renderActivity(){
- renderDiagnostics();
+ renderDiagnostics();renderUsage();
  const r=data.lastRequest,sec=v=>v==null?'—':number(v/1000,{minimumFractionDigits:2,maximumFractionDigits:2})+' '+t('秒');text('ttft',sec(r?.ttftMs));text('duration',sec(r?.durationMs));text('tokens',r?.outputTokens==null?'—':number(r.outputTokens));
  text('activityStatus',data.activeRequests>0?t('處理 {count} 個請求',{count:number(data.activeRequests)}):t('待命'));text('resultStatus',t(r?r.completed?'已完成':'未完成':'尚無紀錄'));$('resultStatus').classList.toggle('good',!!r?.completed);
  text('requestModel',r?(data.models.find(m=>m.id===r.model)?.name||r.model):t('尚未發出請求'));text('requestEffort',r?effortLabel(r.effort):'—');text('actualEffort',r?(r.actualEffort?effortLabel(r.actualEffort):t('服務未回報')):'—');
@@ -122,4 +123,18 @@ function renderDiagnostics(){
  for(const count of [1,2]){const b=node('button',count===1?l[4]:l[5],'secondary-button');b.disabled=advancedRunning||!!busy||!selected||!online||!data.signedIn;b.onclick=async()=>{if(isDirty())return noticeKey('目前模型有未儲存變更，請先回「模型與設定」儲存或復原。','error');if(!window.confirm(l[7]+' '+(count===1?l[4]:l[5])))return;advancedRunning=true;renderDiagnostics();try{const result=await api('advanced-test',{model:selected,parallel:count,confirmUsage:true});data=result;render();notice(JSON.stringify(result.tests));}catch(e){notice(e.message,'error');}finally{advancedRunning=false;renderDiagnostics();}};advanced.append(b);}
 }
 
+
+
+let plannedRequests=5;
+function renderUsage(){
+ const labels=locale==='en'?['GPT usage & spend preview','Using ChatGPT plan','Recorded input','Recorded output','Estimated next requests','requests','tokens','Not enough samples (need 3 matching successful requests).','Manage ChatGPT usage','No quota or monetary conversion is supplied by this integration. This is recorded LMUGPT usage, not account-wide remaining allowance.','Recent 200 records only · cached input and reasoning are subsets, not extra tokens.','Observed range, not a guarantee; larger context or tool loops can exceed it.','matching samples','requests without complete usage','Priority can use your plan or credits faster.','recorded requests']:locale==='zh-CN'?['GPT 用量与花费预览','正在使用 ChatGPT 订阅','已记录输入','已记录输出','后续请求预估','次请求','tokens','样本不足：需 3 笔相同设置的成功请求。','管理 ChatGPT 用量','此集成未提供额度或金额换算。这是 LMUGPT 已记录用量，不是账号总用量或剩余额度。','仅最近 200 笔记录 · 缓存输入和推理属于其中子集，不重复计费统计。','仅按历史范围估算，不是保证；上下文变长或多轮工具调用可能超出。','笔匹配样本','笔未完整回报用量','快速模式可能更快消耗订阅额度或点数。','笔已记录请求']:['GPT 用量與花費預覽','正在使用 ChatGPT 訂閱','已記錄輸入','已記錄輸出','後續請求預估','次請求','tokens','樣本不足：需 3 筆相同設定的成功請求。','管理 ChatGPT 用量','此整合未提供額度或金額換算。這是 LMUGPT 已記錄用量，不是帳號總用量或剩餘額度。','僅最近 200 筆紀錄 · 快取輸入與推理屬於其中子集，不重複加總。','僅按歷史範圍估算，不是保證；上下文變長或多輪工具呼叫可能超出。','筆匹配樣本','筆未完整回報用量','快速模式可能更快消耗訂閱額度或點數。','筆已記錄請求'];
+ let host=$('usagePreview');if(!host){host=node('section',null,'card usage-card');host.id='usagePreview';$('view-models').prepend(host);}
+ const p=pref(),r=usagePreview(data.history||[],{model:selected,effort:p.effort||'default',tier:p.tier||'default',planned:plannedRequests});
+ host.replaceChildren();const heading=node('div',null,'usage-heading');heading.append(node('h2',labels[0]),node('span',labels[1],'usage-badge'));host.append(heading,node('p',model()?.name||'—','usage-model'));
+ const stats=node('div',null,'stats');for(const [label,value]of [[labels[2],r.inputTokens],[labels[3],r.outputTokens]]){const cell=node('div');cell.append(node('span',label),node('strong',number(value)),node('small','tokens'));stats.append(cell);}host.append(stats);
+ const row=node('label',null,'usage-plan');row.append(node('span',labels[4]));const select=node('select');select.setAttribute('aria-label',labels[4]);for(const n of [1,5,10,20]){const o=node('option',n+' '+labels[5]);o.value=String(n);select.append(o);}select.value=String(plannedRequests);select.onchange=()=>{plannedRequests=Number(select.value);renderUsage();};row.append(select);host.append(row);
+ host.append(node('strong',r.forecast?number(r.forecast.low)+' – '+number(r.forecast.high)+' '+labels[6]:labels[7],'usage-forecast'),node('p',r.sampleCount+' '+labels[12]+' · '+r.requests+' '+labels[15]+' · '+r.unknown+' '+labels[13],'usage-caption'),node('p',labels[11],'usage-caption'),node('p',labels[10],'usage-caption'),node('p',labels[9],'usage-note'));
+ if(p.tier==='priority')host.append(node('p',labels[14],'usage-note'));
+ const link=node('a',labels[8],'secondary-button');link.href='https://chatgpt.com/settings/usage';link.target='_blank';link.rel='noopener noreferrer';host.append(link);
+}
 applyLocale(locale);render();boot();

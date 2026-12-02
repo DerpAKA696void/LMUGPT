@@ -103,7 +103,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&url.pathname==='/auth/callback'){const p=pending;pending=null;await finish(url.searchParams,p);await catalog();res.writeHead(303,{Location:'/'});return res.end();}
     if(req.method==='GET'&&url.pathname==='/health')return json(res,{service:'antigravity-gpt-subscription-bridge',version,pid:process.pid,signedIn:signedIn(),modelCount:models.length,activeRequests,lastTest:lastRequest});
     if(req.method==='GET'&&url.pathname==='/preload.js'){res.writeHead(200,{'Content-Type':'application/javascript'});return res.end('// Browser mode uses the local bridge directly.');}
-    if(req.method==='GET'&&['/','/app.js','/i18n.js','/styles.css'].includes(url.pathname)){
+    if(req.method==='GET'&&['/','/app.js','/i18n.js','/usage.js','/styles.css'].includes(url.pathname)){
       const asset=url.pathname==='/'?'index.html':url.pathname.slice(1);let content=fs.readFileSync(path.join(root,'ui',asset),'utf8');if(asset==='index.html')content=content.replace('__CSRF__',host.key);
       res.writeHead(200,{'Content-Type':asset.endsWith('.css')?'text/css':asset.endsWith('.js')?'application/javascript':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self' https://auth.openai.com; frame-ancestors 'none'; base-uri 'none'"});return res.end(content);
     }
