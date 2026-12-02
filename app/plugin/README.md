@@ -7,7 +7,7 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 ## Download and install
 
-Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.2/LMUGPT-Setup-0.6.2.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.3/LMUGPT-Setup-0.6.3.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
@@ -15,7 +15,7 @@ The repository root is an Antigravity plugin. A plugin-only installation require
 
 ## Uninstall / 解除安裝 (0.6.1)
 
-Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.2.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.2/LMUGPT-Uninstall-0.6.2.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
+Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.3.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.3/LMUGPT-Uninstall-0.6.3.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
 
 The uninstaller removes LMUGPT's runtime, panel, Start menu shortcut and `models/chatgpt-plan-*` model entries. Local sign-in, settings and diagnostics are **retained by default** for reinstallation. Check the explicit data-deletion option to delete them permanently. This removes local credentials; it does not revoke account authorization on OpenAI's servers.
 
@@ -28,6 +28,12 @@ Native integration is restored only when requested, not shared with other model 
 If 0.6.1 fails with `PSSecurityException`, `UnauthorizedAccess` or `about_Execution_Policies` before installation begins, download the 0.6.2 setup EXE and run it again using your normal Windows account. No prior uninstall is needed for that early failure.
 
 Setup and uninstall now use an explicit child-process execution policy for their bundled scripts, without changing CurrentUser or LocalMachine policy. Organization-enforced Group Policy still takes precedence. The launcher initializes UTF-8 before loading scripts, so early failures remain readable, and preserves failure exit codes. Windows PowerShell builds its own module search path to avoid inheriting incompatible PowerShell 7 paths. Do not disable your organization's policies to install this integration.
+
+## Sign-in diagnostics (0.6.3)
+
+Repeated sign-in attempts are tracked separately (maximum 8, 10-minute lifetime). An old or unknown callback cannot erase another pending attempt. Callbacks are consumed once. OAuth errors now include an allowlisted `authReason`, optional upstream HTTP status and recognized OAuth error code; tokens, authorization codes, state, PKCE values and upstream descriptions are never returned as diagnostics. Signature, issuer, audience, nonce, subject and expiry validation remain enforced.
+
+If sign-in fails, start again from the panel and share only `authReason`, `upstreamStatus` and `oauthCode`, if present. Do not share the callback URL. `STATE_MISSING` means no matching attempt remains, `STATE_EXPIRED` means the 10-minute window elapsed, and `TOKEN_EXPIRED` asks you to check your computer's date/time. The original generic `AUTHORIZATION_FAILED` alone is insufficient to identify the cause.
 
 ## 模型與思考強度
 
