@@ -11,7 +11,7 @@ import {host,stateDir,signedIn,begin,finish,accessToken} from './auth.mjs';
 import {translate,sse,mapper} from './protocol.mjs';
 import {capabilities,applyPreference,preferenceStore} from './settings.mjs';
 import {message,resolveLocale,localizeErrorInfo,validationMessageKey} from './locales.mjs';
-const version='0.6.0',root=path.dirname(fileURLToPath(import.meta.url));
+const version='0.6.1',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}

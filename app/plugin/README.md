@@ -7,11 +7,21 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 ## Download and install
 
-Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.0/LMUGPT-Setup-0.6.0.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.1/LMUGPT-Setup-0.6.1.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
 The repository root is an Antigravity plugin. A plugin-only installation requires Node.js on PATH; it displays an onboarding panel until the Windows runtime is installed. The Windows installer bundles Node.js and performs the separate native-model integration after checking compatibility. Marketplace review is a separate process; this repository does not claim official listing or endorsement.
+
+## Uninstall / 解除安裝 (0.6.1)
+
+Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.1.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.1/LMUGPT-Uninstall-0.6.1.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
+
+The uninstaller removes LMUGPT's runtime, panel, Start menu shortcut and `models/chatgpt-plan-*` model entries. Local sign-in, settings and diagnostics are **retained by default** for reinstallation. Check the explicit data-deletion option to delete them permanently. This removes local credentials; it does not revoke account authorization on OpenAI's servers.
+
+Native integration is restored only when requested, not shared with other model entries/plugins, and the upstream restore verifies the current files and backup. Shared native integration and its backup remain in place to protect other plugins. An incompatible restore stops with an error; you may retry with restoration unchecked to remove LMUGPT while retaining the integration. Unexpected paths, links/junctions and malformed model configurations stop removal. Plugin-only installs without the Windows installation record are not supported by this uninstaller.
+
+**繁體中文：** 先儲存工作並完全退出 Antigravity，再到 **Windows 設定 → 應用程式 → 已安裝的應用程式 → Let me use GPT (LMUGPT) → 解除安裝**。預設保留本機登入、設定與診斷紀錄；勾選「同時刪除」才會永久移除。其他插件及其模型會保留，共用的原生模型整合也會保留。
 
 ## 模型與思考強度
 

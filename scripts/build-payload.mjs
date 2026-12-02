@@ -1,7 +1,10 @@
-import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';
+import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';import {spawnSync} from 'node:child_process';
 const root=process.cwd(),source=path.join(root,'app'),stage=path.join(root,'build/payload');
 fs.mkdirSync(stage,{recursive:true});
-for(const f of ['auth.mjs','server.mjs','protocol.mjs','diagnostics.mjs','advanced-test.mjs','settings.mjs','locales.mjs','launch.mjs','Install.ps1','package.json','ui','plugin'])fs.cpSync(path.join(source,f),path.join(stage,f),{recursive:true});
+for(const f of ['auth.mjs','server.mjs','protocol.mjs','diagnostics.mjs','advanced-test.mjs','settings.mjs','locales.mjs','launch.mjs','Install.ps1','package.json','ui','plugin','installer'])fs.cpSync(path.join(source,f),path.join(stage,f),{recursive:true});
+const compiler=path.join(process.env.WINDIR,'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
+const compiled=spawnSync(compiler,['/nologo','/target:winexe','/platform:x64','/main:UninstallForm','/out:'+path.join(stage,'LMUGPT-Uninstall.exe'),'/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll','/reference:System.IO.Compression.dll',...['Uninstall.ps1','Uninstall.Core.psm1'].map(f=>'/resource:'+path.join(source,'installer',f)+','+f),path.join(source,'installer/Setup.cs'),path.join(source,'installer/Uninstall.cs')],{stdio:'inherit'});
+if(compiled.error||compiled.status!==0)throw compiled.error||Error('Uninstaller compilation failed');
 const vend='vendor/antigravity-add-model',vsrc=path.join(source,vend),vdest=path.join(stage,vend);
 fs.mkdirSync(vdest,{recursive:true});
 for(const f of ['dist','scripts','package.json','LICENSE','README.md'])fs.cpSync(path.join(vsrc,f),path.join(vdest,f),{recursive:true});
