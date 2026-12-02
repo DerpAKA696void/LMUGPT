@@ -5,6 +5,8 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 **Windows x64 · tested with Antigravity 2.37.0 · experimental independent integration.**
 
+**macOS preview (0.7.0-beta.1):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.1/LMUGPT-macOS-arm64-0.7.0-beta.1.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.1/LMUGPT-macOS-x64-0.7.0-beta.1.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.1/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable remains 0.6.3.
+
 ## Download and install
 
 Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.3/LMUGPT-Setup-0.6.3.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
