@@ -1,5 +1,6 @@
 # Let me use GPT (LMUGPT)
 
+Do you also want to be able to use GPT anytime?
 Use your account-authorized GPT models in the standalone Antigravity desktop app, with ChatGPT subscription authorization, model guidance, and per-model reasoning controls.
 
 **Windows x64 · tested with Antigravity 2.37.0 · experimental independent integration.**
