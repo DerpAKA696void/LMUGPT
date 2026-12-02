@@ -1,4 +1,19 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {generateKeyPairSync,sign} from 'node:crypto';import {attemptStore,authError,authPublic,validateClaims,verifyIdentity} from './auth-flow.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {generateKeyPairSync,sign,createHash} from 'node:crypto';import {attemptStore,authError,authPublic,validateClaims,verifyIdentity,authorizationAttempt,recoverAuthorization} from './auth-flow.mjs';
+
+test('invalid_grant recovery retains registration and account binding but renews all proof material',()=>{
+ const old=authorizationAttempt({hostId:'fixture-host',redirect:'http://127.0.0.1:57334/auth/callback',subject:'selected',locale:'zh-TW'}).pending;
+ const query=new URLSearchParams({state:old.state,client_id:'issued-fixture',code:'old-code'}),error=authError('TOKEN_HTTP',{status:400,oauthCode:'invalid_grant'});
+ const retry=recoverAuthorization(error,query,old,'fixture-host'),url=new URL(retry.url);
+ assert.equal(retry.pending.client,'issued-fixture');assert.equal(retry.pending.subject,'selected');assert.equal(retry.pending.redirect,old.redirect);assert.equal(retry.pending.locale,'zh-TW');
+ for(const key of ['state','nonce','verifier'])assert.notEqual(retry.pending[key],old[key]);
+ assert.equal(url.searchParams.get('client_id'),'issued-fixture');assert.equal(url.searchParams.has('agent_name_hint'),false);assert.equal(url.searchParams.get('code_challenge'),createHash('sha256').update(retry.pending.verifier).digest('base64url'));assert.ok(!JSON.stringify(retry).includes('old-code'));
+ assert.throws(()=>recoverAuthorization(error,new URLSearchParams({state:retry.pending.state,code:'new-code'}),retry.pending,'fixture-host'),e=>e.authReason==='TOKEN_RETRY_EXHAUSTED');
+});
+test('recovery never follows unrelated OAuth errors or mismatched callback identities',()=>{
+ const p=authorizationAttempt({hostId:'fixture',redirect:'http://127.0.0.1:1/auth/callback',client:'known'}).pending,q=new URLSearchParams({state:p.state,code:'fixture'});
+ assert.equal(recoverAuthorization(authError('TOKEN_HTTP',{status:400,oauthCode:'invalid_client'}),q,p,'fixture'),null);
+ const bad=authError('TOKEN_HTTP',{status:400,oauthCode:'invalid_grant'});q.set('client_id','other');assert.equal(recoverAuthorization(bad,q,p,'fixture'),null);q.set('client_id','known');q.set('state','old');assert.equal(recoverAuthorization(bad,q,p,'fixture'),null);
+});
 test('parallel sign-ins do not overwrite one another and unknown callbacks cannot clear a valid attempt',()=>{const s=attemptStore({now:()=>100});s.put({state:'a',created:0,nonce:'a'});s.put({state:'b',created:0,nonce:'b'});assert.throws(()=>s.take('old'),e=>e.authReason==='STATE_MISSING');assert.equal(s.take('b').nonce,'b');assert.equal(s.take('a').nonce,'a');assert.throws(()=>s.take('a'));});
 test('sign-in attempts expire, cannot be replayed and have bounded memory',()=>{let now=0;const s=attemptStore({now:()=>now,max:2,ttl:10});s.put({state:'a',created:0});s.put({state:'b',created:0});s.put({state:'c',created:0});assert.equal(s.size,2);assert.throws(()=>s.take('a'));now=11;assert.throws(()=>s.take('c'),e=>e.authReason==='STATE_EXPIRED');assert.throws(()=>s.take('c'),e=>e.authReason==='STATE_MISSING');});
 test('auth diagnostics allow only known reason codes and numeric status, never upstream descriptions',()=>{const e=authError('TOKEN_HTTP',{status:400,oauthCode:'invalid_grant',description:'SECRET'});e.message='SECRET';e.token='SECRET';const pub=authPublic(e,'zh-TW');assert.equal(pub.upstreamStatus,400);assert.equal(pub.oauthCode,'invalid_grant');assert.ok(!JSON.stringify(pub).includes('SECRET'));assert.equal(authPublic(new Error('SECRET')),null);assert.equal(authPublic(authError('TOKEN_HTTP',{oauthCode:'SECRET'})).oauthCode,undefined);for(const locale of ['en','zh-TW','zh-CN'])assert.ok(authPublic(e,locale).error.includes('TOKEN_HTTP'));});

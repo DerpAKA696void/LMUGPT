@@ -5,11 +5,11 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 **Windows x64 · tested with Antigravity 2.37.0 · experimental independent integration.**
 
-**macOS preview (0.7.0-beta.1):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.1/LMUGPT-macOS-arm64-0.7.0-beta.1.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.1/LMUGPT-macOS-x64-0.7.0-beta.1.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.1/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable remains 0.6.3.
+**macOS preview (0.7.0-beta.1):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.1/LMUGPT-macOS-arm64-0.7.0-beta.1.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.1/LMUGPT-macOS-x64-0.7.0-beta.1.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.1/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable remains 0.6.4.
 
 ## Download and install
 
-Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.3/LMUGPT-Setup-0.6.3.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.4/LMUGPT-Setup-0.6.4.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
@@ -17,7 +17,7 @@ The repository root is an Antigravity plugin. A plugin-only installation require
 
 ## Uninstall / 解除安裝 (0.6.1)
 
-Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.3.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.3/LMUGPT-Uninstall-0.6.3.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
+Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.4.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.4/LMUGPT-Uninstall-0.6.4.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
 
 The uninstaller removes LMUGPT's runtime, panel, Start menu shortcut and `models/chatgpt-plan-*` model entries. Local sign-in, settings and diagnostics are **retained by default** for reinstallation. Check the explicit data-deletion option to delete them permanently. This removes local credentials; it does not revoke account authorization on OpenAI's servers.
 
@@ -36,6 +36,12 @@ Setup and uninstall now use an explicit child-process execution policy for their
 Repeated sign-in attempts are tracked separately (maximum 8, 10-minute lifetime). An old or unknown callback cannot erase another pending attempt. Callbacks are consumed once. OAuth errors now include an allowlisted `authReason`, optional upstream HTTP status and recognized OAuth error code; tokens, authorization codes, state, PKCE values and upstream descriptions are never returned as diagnostics. Signature, issuer, audience, nonce, subject and expiry validation remain enforced.
 
 If sign-in fails, start again from the panel and share only `authReason`, `upstreamStatus` and `oauthCode`, if present. Do not share the callback URL. `STATE_MISSING` means no matching attempt remains, `STATE_EXPIRED` means the 10-minute window elapsed, and `TOKEN_EXPIRED` asks you to check your computer's date/time. The original generic `AUTHORIZATION_FAILED` alone is insufficient to identify the cause.
+
+## Invalid-grant recovery (0.6.4)
+
+When authorization-code exchange returns HTTP 400 `invalid_grant`, the callback starts one fresh OpenAI authorization using the issued client ID retained from that attempt. The old code is discarded; state, nonce and PKCE are regenerated, and the selected-account binding and exact callback URI are preserved. This follows [OpenAI's registration/sign-in recovery guidance](https://developers.openai.com/siwc/token-sharing-open-source/sign-in#3-handle-the-callback-and-exchange-the-code).
+
+Recovery is bounded to one automatic restart. A second rejection returns `TOKEN_RETRY_EXHAUSTED` without replacing existing credentials or creating another redirect loop. The client ID alone is never treated as a successful sign-in. All identity and scope checks still apply. Callback redirects use no-store and no-referrer headers.
 
 ## 模型與思考強度
 
