@@ -13,7 +13,7 @@ import {host,stateDir,signedIn,begin,finish,accessToken} from './auth.mjs';
 import {translate,sse,mapper,chatUsage} from './protocol.mjs';
 import {capabilities,applyPreference,preferenceStore} from './settings.mjs';
 import {message,resolveLocale,localizeErrorInfo,validationMessageKey} from './locales.mjs';
-const version='0.6.6',root=path.dirname(fileURLToPath(import.meta.url));
+const version='0.6.7',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
@@ -25,7 +25,7 @@ if(!lastRequest||typeof lastRequest!=='object'||Array.isArray(lastRequest))lastR
 const json=(res,data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
 const history=historyStore(path.join(stateDir,'request-history.json'));
 const ledger=usageLedger(path.join(stateDir,'usage-ledger.json'),history.list());
-function record(value){lastRequest=value;try{ledger.add(value);history.add(value);}catch{console.error('無法保存請求統計；本次結果仍可在面板查看。');}}
+function record(value){lastRequest=value;for(const store of [ledger,history])try{store.add(value);}catch{console.error('無法保存請求統計；本次結果仍可在面板查看。');}}
 async function catalog(){
   if(!catalogRequest)catalogRequest=(async()=>{const r=await fetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+await accessToken()},signal:AbortSignal.timeout(30000)});if(!r.ok)throw await upstreamRejection(r,{catalog:true});const b=await r.json();if(!Array.isArray(b.models))throw new Error('模型清單格式無法辨識');models=b.models.filter(m=>m?.visibility==='list'&&typeof m.slug==='string'&&m.slug.startsWith('gpt-'));fs.writeFileSync(catalogFile,JSON.stringify(models));return models;})().finally(()=>{catalogRequest=null;});
   return catalogRequest;
@@ -77,7 +77,7 @@ async function inference(body,signal,trace){
   return {response:r,effort:payload.reasoning?.effort||'default',tier:payload.service_tier||'default'};
 }
 async function read(req){const chunks=[];let size=0;for await(const b of req){size+=b.length;if(size>16*1024*1024)throw new Error('請求過大');chunks.push(b);}return Buffer.concat(chunks).toString('utf8');}
-function state(locale='zh-TW'){return {version,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests,history:history.list(),usage:ledger.list(),routes:readRoutes()};}
+function state(locale='zh-TW',conversationId){return {activeScope:resolveScope(conversationId),version,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests,history:history.list(),usage:ledger.list(),routes:readRoutes()};}
 function readRoutes(){try{return Object.fromEntries(JSON.parse(fs.readFileSync(path.join(os.homedir(),'.gemini','antigravity','custom_models.json'),'utf8')).models.filter(m=>m.name.startsWith('models/chatgpt-plan-')).map(m=>[m.externalModelName,{timeout:180000,idleTimeout:30000,maxRetries:0,fallbackModels:[],...routing(m)}]));}catch{return {};}}
 function sync(locale='zh-TW'){
   const enabled=models.filter(m=>prefs.data.models[m.slug]?.enabled!==false);if(!models.length)throw new Error('請先讀取帳號模型');
@@ -118,7 +118,7 @@ export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null
     const safeError=new Error(info.error);safeError.publicInfo={...info,requestId:id};safeError.httpStatus=httpStatus;throw safeError;
   }finally{activeRequests--;clearTimeout(timer);stopHeartbeat();res.off('close',closed);}
 }
-const server=http.createServer(async(req,res)=>{
+export const server=http.createServer(async(req,res)=>{
   let requestLocale=resolveLocale(prefs.data.language);
   try{
     if(req.headers.host!==`127.0.0.1:${port}`)return json(res,{error:message('invalidHost',requestLocale)},403);
@@ -147,16 +147,16 @@ const server=http.createServer(async(req,res)=>{
       requestLocale=resolveLocale(prefs.data.language,data.locale);let statusMessage='';
       switch(url.pathname){
         case '/api/state':break;
-        case '/api/advanced-test':{if(![1,2].includes(data.parallel)||data.confirmUsage!==true)throw new Error('Invalid chat request');if(!models.some(m=>m.slug===data.model))throw new Error('找不到模型');const call=(body,parentId)=>fetch(origin+'/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+host.key,'Content-Type':'application/json','X-LMUGPT-Parent-ID':parentId},body:JSON.stringify(body),signal:AbortSignal.timeout(185000)});const tests=await Promise.all(Array.from({length:data.parallel},()=>toolChain(call,data.model)));return json(res,{...state(requestLocale),tests});}
+        case '/api/advanced-test':{if(![1,2].includes(data.parallel)||data.confirmUsage!==true)throw new Error('Invalid chat request');if(!models.some(m=>m.slug===data.model))throw new Error('找不到模型');const call=(body,parentId)=>fetch(origin+'/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+host.key,'Content-Type':'application/json','X-LMUGPT-Parent-ID':parentId},body:JSON.stringify(body),signal:AbortSignal.timeout(185000)});const tests=await Promise.all(Array.from({length:data.parallel},()=>toolChain(call,data.model)));return json(res,{...state(requestLocale,data.conversationId),tests});}
         case '/api/history':return json(res,{history:history.list()});
         case '/api/models':await catalog();statusMessage=message('modelsUpdated',requestLocale);break;
         case '/api/login':{const x=begin(origin+'/auth/callback');x.pending.locale=requestLocale;pending.put(x.pending);return json(res,{url:x.url});}
         case '/api/language':prefs.saveLanguage(data.language);requestLocale=resolveLocale(prefs.data.language,data.locale);statusMessage=message('languageSaved',requestLocale);break;
         case '/api/settings':{if(!models.length)await catalog();const m=models.find(m=>m.slug===data.model);if(!m)throw new Error('找不到模型');prefs.save(m,data.preference);statusMessage=message('settingsSaved',requestLocale);break;}
         case '/api/sync':await catalog();statusMessage=message('modelsSynced',requestLocale,{count:sync(requestLocale)});break;
-        case '/api/test':{if(!models.length)await catalog();const model=data.model||prefs.data.selectedModel||models.find(m=>m.slug.includes('luna'))?.slug;if(!model)throw new Error('請選擇模型');const result=await runChat({model,messages:[{role:'user',content:'Reply exactly: BRIDGE_OK'}],stream:false},res,{probe:true,locale:requestLocale});return json(res,{...state(requestLocale),...result});}
+        case '/api/test':{if(!models.length)await catalog();const model=data.model||prefs.data.selectedModel||models.find(m=>m.slug.includes('luna'))?.slug;if(!model)throw new Error('請選擇模型');const result=await runChat({model,messages:[{role:'user',content:'Reply exactly: BRIDGE_OK'}],stream:false},res,{probe:true,locale:requestLocale});return json(res,{...state(requestLocale,data.conversationId),...result});}
         default:return json(res,{error:message('notFound',requestLocale)},404);
-      }return json(res,{...state(requestLocale),message:statusMessage});
+      }return json(res,{...state(requestLocale,data.conversationId),message:statusMessage});
     }
     if(req.method==='GET'&&url.pathname==='/v1/models'){if(!models.length)await catalog();return json(res,{object:'list',data:models.map(m=>({id:m.slug,object:'model',owned_by:'chatgpt-plan'}))});}
     if(req.method==='POST'&&url.pathname==='/v1/chat/completions')return await runChat(JSON.parse(await read(req)),res,{scope:resolveScope(req.headers['x-lmugpt-conversation-id'],req.headers['x-lmugpt-project-id']),parentId:/^[a-f0-9-]{36}$/.test(req.headers['x-lmugpt-parent-id']||'')?req.headers['x-lmugpt-parent-id']:null});

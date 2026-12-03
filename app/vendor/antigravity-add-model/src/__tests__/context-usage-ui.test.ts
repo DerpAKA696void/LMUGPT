@@ -296,3 +296,12 @@ describe('reactive context ring', () => {
     expect(f.ring().title).not.toContain('90,000');
   });
 });
+
+it('reports current conversation only to the LMUGPT iframe and clears ambiguous panes', async () => {
+ const f=await fixture(composer+'<iframe src="plugin://lmugpt--panel-12345/"></iframe><iframe src="plugin://other--panel-23456/"></iframe>');
+ const w=f.dom.window;const frames=w.document.querySelectorAll('iframe');const reply=vi.spyOn(frames[0].contentWindow!, 'postMessage');const other=vi.spyOn(frames[1].contentWindow!, 'postMessage');
+ const probe=(source:any)=>w.dispatchEvent(new w.MessageEvent('message',{source,data:{type:'lmugpt:request-context'}}));
+ probe(frames[1].contentWindow);expect(other).not.toHaveBeenCalled();probe(frames[0].contentWindow);expect(reply).toHaveBeenLastCalledWith({type:'lmugpt:context',conversationId:idA},'*');
+ w.history.replaceState({},'',`/c/${idB}`);probe(frames[0].contentWindow);expect(reply).toHaveBeenLastCalledWith({type:'lmugpt:context',conversationId:idB},'*');
+ w.document.body.insertAdjacentHTML('beforeend',composer);probe(frames[0].contentWindow);expect(reply).toHaveBeenLastCalledWith({type:'lmugpt:context',conversationId:null},'*');
+});

@@ -37,6 +37,8 @@ const messages = {
   unsupportedTier: ['這個模型不支援所選的速度', 'This model does not support the selected speed.', '这个模型不支持所选的速度'],
   invalidEnabled: ['模型啟用狀態不正確', 'The model enabled setting is invalid.', '模型启用状态不正确'],
   invalidPreference: ['模型偏好設定格式無法辨識', 'The model preference format is invalid.', '无法识别模型偏好设置格式'],
+  staleEffort: ['這個模型不支援所選的思考強度；請重新選擇或使用模型預設並儲存設定', 'The saved reasoning effort is no longer supported. Choose a supported value or the model default, then save.', '这个模型不支持所选的思考强度；请重新选择或使用模型默认值并保存设置'],
+  staleTier: ['這個模型不支援所選的速度；請重新選擇或使用標準服務並儲存設定', 'The saved speed is no longer supported. Choose a supported value or standard service, then save.', '这个模型不支持所选的速度；请重新选择或使用标准服务并保存设置'],
   unsupportedLanguage: ['不支援所選的介面語言', 'The selected interface language is not supported.', '不支持所选的界面语言'],
   streamIncomplete: ['串流未完成，請勿將此回覆視為成功', 'The response stream did not finish. This response is incomplete.', '流式响应未完成，请勿将此回复视为成功'],
   emptyResponse: ['服務回傳空回覆，未視為成功。','The service returned no usable output.','服务返回空回复，未视为成功。'],
@@ -64,7 +66,7 @@ export function message(key, locale = 'zh-TW', values = {}) {
   return template.replace(/\{(\w+)\}/g, (_, name) => String(values[name] ?? ''));
 }
 
-const validationKeys = ['reloadModels', 'requestTooLarge', 'loadModels', 'invalidModelSettings', 'invalidCatalog', 'modelNotFound', 'selectModel', 'unsupportedEffort', 'unsupportedTier', 'invalidEnabled', 'invalidPreference', 'unsupportedLanguage', 'streamIncomplete'];
+const validationKeys = ['reloadModels', 'requestTooLarge', 'loadModels', 'invalidModelSettings', 'invalidCatalog', 'modelNotFound', 'selectModel', 'unsupportedEffort', 'unsupportedTier', 'staleEffort', 'staleTier', 'invalidEnabled', 'invalidPreference', 'unsupportedLanguage', 'streamIncomplete'];
 export function validationMessageKey(text) {
   return validationKeys.find(key => messages[key].includes(text));
 }

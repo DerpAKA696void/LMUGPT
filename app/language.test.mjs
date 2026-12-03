@@ -19,3 +19,18 @@ w.fetch=async()=>({ok:true,json:async()=>({locale:'en',signedIn:true,models:[cap
 const select=(label,value)=>{const el=d.querySelector('select[aria-label="'+label+'"]');el.value=value;el.dispatchEvent(new w.Event('change'));};const total=()=>d.querySelector('#usagePreview .stats strong').textContent;
 try{w.eval(fs.readFileSync(new URL('./ui/app.js',import.meta.url),'utf8').replace(/^import[^\n]+\n/gm,''));for(let i=0;i<10;i++)await new Promise(r=>setImmediate(r));assert.equal(total(),'750');select('Project','project-a');assert.equal(total(),'300');select('Conversation','chat-2');assert.equal(total(),'200');select('Project','project-b');assert.equal(total(),'400');assert.equal(d.querySelector('select[aria-label="Conversation"]').value,'all');select('Project','unknown');assert.equal(total(),'50');}finally{w.close();}
 });
+
+test('embedded panel follows current conversation, refreshes usage and never falls back to global totals',async()=>{
+const require=createRequire(new URL('./vendor/antigravity-add-model/package.json',import.meta.url));const {JSDOM}=require('jsdom');
+const dom=new JSDOM(fs.readFileSync(new URL('./ui/index.html',import.meta.url),'utf8'),{runScripts:'outside-only',url:'http://127.0.0.1:57334/'}),w=dom.window,d=w.document;
+const a='11111111-1111-1111-1111-111111111111',b='22222222-2222-2222-2222-222222222222',empty='33333333-3333-3333-3333-333333333333',child='44444444-4444-4444-4444-444444444444';let polls=[],amount=100,observed=[];
+Object.defineProperty(w.navigator,'languages',{value:['en'],configurable:true});Object.assign(w,{usagePreview,resolveLocale,translate,helpContent,createStaticTranslator});w.sidecar={conversationId:a};w.setInterval=(fn)=>{polls.push(fn);return polls.length;};
+const group=(conversationId,inputTokens)=>({projectId:null,conversationId,model:sample.slug,title:conversationId,inputTokens,outputTokens:1,requests:1,measured:1,unknown:0});
+w.fetch=async(url,opts)=>{const {conversationId}=JSON.parse(opts.body);observed.push(conversationId);return {ok:true,json:async()=>({locale:'en',signedIn:true,models:[capabilities(sample,'en')],preferences:{models:{},selectedModel:sample.slug,language:'auto'},activeScope:{conversationId,rootConversationId:conversationId===child?a:conversationId,title:'Current chat'},usage:{groups:[group(a,amount),group(b,400),group(null,9000)]},history:[],activeRequests:0})};};
+const total=()=>d.querySelector('#usagePreview .stats strong').textContent;const tick=async()=>{for(const fn of polls)await fn();};
+try{w.eval(fs.readFileSync(new URL('./ui/app.js',import.meta.url),'utf8').replace(/^import[^\n]+\n/gm,''));for(let i=0;i<10;i++)await new Promise(r=>setImmediate(r));assert.equal(total(),'100');assert.equal(observed.at(-1),a);
+amount=150;await tick();assert.equal(total(),'150');w.sidecar.conversationId=b;await tick();assert.equal(total(),'400');w.sidecar.conversationId=empty;await tick();assert.equal(total(),'0');w.sidecar.conversationId=child;await tick();assert.equal(total(),'150');w.sidecar.conversationId=null;await tick();assert.equal(total(),'0');assert.match(d.getElementById('usagePreview').textContent,/Current conversation unavailable/);
+const sel=d.querySelector('select[aria-label="Conversation"]');sel.value=b;sel.dispatchEvent(new w.Event('change'));assert.equal(total(),'400');assert.equal(d.querySelector('input[aria-label="Follow current conversation"]').checked,false);
+w.sidecar.conversationId=a;await tick();assert.equal(total(),'400');const follow=d.querySelector('input[aria-label="Follow current conversation"]');follow.checked=true;follow.dispatchEvent(new w.Event('change'));assert.equal(total(),'150');
+}finally{w.close();}
+});

@@ -6,11 +6,20 @@ export function capabilities(m,locale='zh-TW') {
     efforts:(m.supported_reasoning_levels||[]).map(x=>typeof x==='string'?x:x.effort),
     defaultEffort:m.default_reasoning_level||'',tiers:[{id:'default',name:message('standard',locale)},...(m.service_tiers||[]).filter(x=>x.id==='priority').map(x=>({id:x.id,name:message('priority',locale),description:x.description}))]};
 }
+// Validate against the refreshed catalog without rewriting the user's selection.
+export function preferenceIssues(model,p) {
+  if(!p||typeof p!=='object'||Array.isArray(p))return ['format'];
+  const c=capabilities(model),issues=[];
+  if(p.effort!==''&&!c.efforts.includes(p.effort))issues.push('effort');
+  if(!c.tiers.some(t=>t.id===p.tier))issues.push('tier');
+  if(typeof p.enabled!=='boolean')issues.push('enabled');
+  return issues;
+}
 export function validatePreference(model,p) {
   if(!p||typeof p!=='object'||Array.isArray(p))throw new Error('模型偏好設定格式無法辨識');
-  const c=capabilities(model);
-  if(p.effort!==''&&!c.efforts.includes(p.effort))throw new Error('這個模型不支援所選的思考強度');
-  if(!c.tiers.some(t=>t.id===p.tier))throw new Error('這個模型不支援所選的速度');
+  const issues=preferenceIssues(model,p);
+  if(issues.includes('effort'))throw new Error('這個模型不支援所選的思考強度；請重新選擇或使用模型預設並儲存設定');
+  if(issues.includes('tier'))throw new Error('這個模型不支援所選的速度；請重新選擇或使用標準服務並儲存設定');
   if(typeof p.enabled!=='boolean')throw new Error('模型啟用狀態不正確');
   return {effort:p.effort,tier:p.tier,enabled:p.enabled};
 }

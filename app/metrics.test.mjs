@@ -46,3 +46,5 @@ test('a stalled cancellation cannot hold the upstream error deadline open',async
  let cancelled=0;const response=new Response(new ReadableStream({cancel(){cancelled++;return new Promise(()=>{});}}),{status:503});
  let timer;try{const result=await Promise.race([upstreamRejection(response,{timeoutMs:20}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Cancellation blocked error response')),300);})]);assert.equal(result.upstreamStatus,503);assert.equal(cancelled,1);}finally{clearTimeout(timer);}
 });
+
+test('stale preference errors keep actionable localized validation guidance',()=>{const result=requestErrorInfo(new Error('這個模型不支援所選的思考強度；請重新選擇或使用模型預設並儲存設定'),{locale:'en'});assert.equal(result.errorCode,'INVALID_REQUEST');assert.match(result.error,/then save/);});

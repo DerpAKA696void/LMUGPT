@@ -312,6 +312,33 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         return { trigger, modelName, conversationId, key: `${conversationId || ''}\n${modelName}` };
     }
+    // The auxiliary panel can remain mounted across conversation switches. Answer its
+    // context probe from visible composers, never from the last completed request.
+    const panelContext = (event) => {
+        if (event.data?.type !== 'lmugpt:request-context')
+            return;
+        const frame = Array.from(document.querySelectorAll('iframe')).find(frame => {
+            if (frame.contentWindow !== event.source)
+                return false;
+            try {
+                const url = new URL(frame.src);
+                return url.protocol === 'plugin:' && /(^|--)lmugpt(--|-\d+$)/.test(url.hostname);
+            }
+            catch {
+                return false;
+            }
+        });
+        if (!frame?.contentWindow)
+            return;
+        const candidates = composers().map(composer => ({ composer, target: readTarget(composer) })).filter(item => item.target);
+        const focused = candidates.filter(item => item.composer.contains(document.activeElement));
+        const choices = focused.length === 1 ? focused : candidates;
+        const ids = new Set(choices.map(item => item.target?.conversationId));
+        const conversationId = ids.size === 1 ? [...ids][0] || null : null;
+        // Bound to the requesting, allowlisted iframe; payload contains only a UUID.
+        frame.contentWindow.postMessage({ type: 'lmugpt:context', conversationId }, '*');
+    };
+    window.addEventListener('message', panelContext);
     function render(state) {
         const { usage, target, ring } = state;
         const limit = usage?.maxTokens;
@@ -525,6 +552,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const poll = setInterval(() => refresh(), 5000);
     window.addEventListener('pagehide', () => {
         stopped = true;
+        window.removeEventListener('message', panelContext);
         observer.disconnect();
         if (debounce)
             clearTimeout(debounce);

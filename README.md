@@ -5,7 +5,7 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 **Windows x64 · tested with Antigravity 2.37.0 · experimental independent integration.**
 
-**macOS preview (0.7.0-beta.3):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-arm64-0.7.0-beta.3.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-x64-0.7.0-beta.3.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.3/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable is 0.6.5.
+**macOS preview (0.7.0-beta.3):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-arm64-0.7.0-beta.3.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-x64-0.7.0-beta.3.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.3/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable is 0.6.7.
 
 ## Account eligibility
 
@@ -15,7 +15,7 @@ ChatGPT plan usage currently requires an **eligible ChatGPT Plus or Pro account*
 
 ## Download and install
 
-Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.5/LMUGPT-Setup-0.6.5.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.7/LMUGPT-Setup-0.6.7.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
@@ -23,7 +23,7 @@ The repository root is an Antigravity plugin. A plugin-only installation require
 
 ## Uninstall / 解除安裝 (0.6.1)
 
-Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.5.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.5/LMUGPT-Uninstall-0.6.5.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
+Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.7.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.7/LMUGPT-Uninstall-0.6.7.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
 
 The uninstaller removes LMUGPT's runtime, panel, Start menu shortcut and `models/chatgpt-plan-*` model entries. Local sign-in, settings and diagnostics are **retained by default** for reinstallation. Check the explicit data-deletion option to delete them permanently. This removes local credentials; it does not revoke account authorization on OpenAI's servers.
 
@@ -131,3 +131,13 @@ The panel links to [ChatGPT usage settings](https://chatgpt.com/settings/usage),
 The usage panel filters cumulative recorded input/output tokens by project and conversation for the selected model. Native Swarm child conversations aggregate under their root conversation. Project labels use the local workspace folder name; conversation labels come from local Antigravity metadata. These labels are not sent upstream or included in diagnostic exports.
 
 Accounting persists separately from the latest 200 diagnostic records and survives restarts. On first launch, only surviving history can be imported; older requests cannot be reconstructed. Requests without an identifiable scope appear under Unclassified. Missing provider usage is counted as unknown, not zero. Cache input and reasoning output remain subsets, not additional tokens. These are local LMUGPT measurements, not account-wide usage, remaining subscription allowance, or a monetary bill. Forecasts use only recent matching scope/model/settings samples.
+
+
+### 0.6.7 — Follow the current conversation
+
+The embedded usage panel now defaults to **Follow current conversation**. It reads the sidecar context and receives fresh conversation IDs from the native window while the auxiliary panel stays open. New conversations show zero recorded usage; unavailable/ambiguous context is explicitly identified instead of falling back to all conversations. Manual project/conversation selection disables follow mode until enabled again. Background state refresh also redraws usage totals.
+
+
+The same release isolates usage storage faults: invalid or incomplete ledgers are preserved, accounting shows unavailable, and settings, diagnostics and inference remain usable. Stored settings unsupported by a refreshed model catalog show a repair prompt; defaults are only saved after the user explicitly chooses and saves them.
+
+Swarm requests with incomplete parent ancestry remain pending. Polling reconciles them when parent metadata arrives, persists the merge and deduplicates request IDs across restarts. Version 1 ledgers are migrated and known child/root splits repaired. Historical records without any conversation identity cannot be reconstructed. If a metadata row incorrectly declares no parent, the bridge cannot infer a future parent relationship. Forecast samples use rolling diagnostics and can omit older pending samples after reconciliation; cumulative ledger totals remain separate.
