@@ -423,7 +423,15 @@ export async function runCustomModelRequest(
           } catch (error) {
             throw new UpstreamError(`Invalid model configuration: ${(error as Error).message}`, 400, false, 0, false);
           }
-          if (url.hostname === '127.0.0.1' && url.port === '57334' && model.name.startsWith('models/chatgpt-plan-')) headers['X-LMUGPT-Parent-ID'] = requestId;
+          if (url.hostname === '127.0.0.1' && url.port === '57334') {
+            headers['X-LMUGPT-Parent-ID'] = requestId;
+            const source = originalBody as typeof originalBody & { labels?: Record<string, unknown>; projectId?: string };
+            const uuid = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
+            const conversation = source.labels?.cascade_id || source.conversationId;
+            const project = source.labels?.project_id || source.projectId;
+            if (uuid(conversation)) headers['X-LMUGPT-Conversation-ID'] = conversation;
+            if (uuid(project)) headers['X-LMUGPT-Project-ID'] = project;
+          }
           counts.upstreamAttempts += 1;
           const upstreamStartedAt = Date.now();
           const upstream = await new Promise<http.IncomingMessage>((resolve, reject) => {

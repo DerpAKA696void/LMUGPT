@@ -1,11 +1,11 @@
 {
   "name": "antigravity-gpt-subscription-bridge",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test auth-recovery.test.mjs auth-flow.test.mjs test.mjs settings-guide.test.mjs metrics.test.mjs language.test.mjs reliability.test.mjs completion.test.mjs usage.test.mjs"
+    "test": "node --test auth-recovery.test.mjs auth-flow.test.mjs test.mjs settings-guide.test.mjs metrics.test.mjs language.test.mjs reliability.test.mjs completion.test.mjs usage.test.mjs usage-ledger.test.mjs"
   },
   "engines": {
     "node": ">=22"

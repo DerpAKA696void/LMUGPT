@@ -125,15 +125,27 @@ function renderDiagnostics(){
 
 
 
-let plannedRequests=5;
+let plannedRequests=5,usageProject='all',usageConversation='all';
 function renderUsage(){
  const labels=locale==='en'?['GPT usage & spend preview','Using ChatGPT plan','Recorded input','Recorded output','Estimated next requests','requests','tokens','Not enough samples (need 3 matching successful requests).','Manage ChatGPT usage','No quota or monetary conversion is supplied by this integration. This is recorded LMUGPT usage, not account-wide remaining allowance.','Recent 200 records only · cached input and reasoning are subsets, not extra tokens.','Observed range, not a guarantee; larger context or tool loops can exceed it.','matching samples','requests without complete usage','Priority can use your plan or credits faster.','recorded requests']:locale==='zh-CN'?['GPT 用量与花费预览','正在使用 ChatGPT 订阅','已记录输入','已记录输出','后续请求预估','次请求','tokens','样本不足：需 3 笔相同设置的成功请求。','管理 ChatGPT 用量','此集成未提供额度或金额换算。这是 LMUGPT 已记录用量，不是账号总用量或剩余额度。','仅最近 200 笔记录 · 缓存输入和推理属于其中子集，不重复计费统计。','仅按历史范围估算，不是保证；上下文变长或多轮工具调用可能超出。','笔匹配样本','笔未完整回报用量','快速模式可能更快消耗订阅额度或点数。','笔已记录请求']:['GPT 用量與花費預覽','正在使用 ChatGPT 訂閱','已記錄輸入','已記錄輸出','後續請求預估','次請求','tokens','樣本不足：需 3 筆相同設定的成功請求。','管理 ChatGPT 用量','此整合未提供額度或金額換算。這是 LMUGPT 已記錄用量，不是帳號總用量或剩餘額度。','僅最近 200 筆紀錄 · 快取輸入與推理屬於其中子集，不重複加總。','僅按歷史範圍估算，不是保證；上下文變長或多輪工具呼叫可能超出。','筆匹配樣本','筆未完整回報用量','快速模式可能更快消耗訂閱額度或點數。','筆已記錄請求'];
  let host=$('usagePreview');if(!host){host=node('section',null,'card usage-card');host.id='usagePreview';$('view-models').prepend(host);}
- const p=pref(),r=usagePreview(data.history||[],{model:selected,effort:p.effort||'default',tier:p.tier||'default',planned:plannedRequests});
+ const p=pref();
  host.replaceChildren();const heading=node('div',null,'usage-heading');heading.append(node('h2',labels[0]),node('span',labels[1],'usage-badge'));host.append(heading,node('p',model()?.name||'—','usage-model'));
+ const groups=(data.usage?.groups||[]).filter(g=>g.model===selected);
+ const words=locale==='en'?['All projects','Unclassified','All conversations','Project','Conversation','Cumulative recorded usage; imported history may be incomplete.']:locale==='zh-CN'?['所有项目','未分类','所有对话','项目','对话','累计已记录用量；导入的旧历史可能不完整。']:['所有專案','未分類','所有對話','專案','對話','累積已記錄用量；匯入的舊歷史可能不完整。'];
+ function picker(label,entries,value,change){const wrap=node('label',null,'usage-plan'),sel=node('select');sel.setAttribute('aria-label',label);for(const [id,name]of entries){const option=node('option',name);option.value=id;sel.append(option);}sel.value=value;sel.onchange=()=>{change(sel.value);renderUsage();};wrap.append(node('span',label),sel);host.append(wrap);}
+ const projects=[...new Set(groups.map(g=>g.projectId||'unknown'))];if(usageProject!=='all'&&!projects.includes(usageProject))usageProject='all';
+ picker(words[3],[['all',words[0]],...projects.map(id=>[id,id==='unknown'?words[1]:((groups.find(g=>g.projectId===id)?.projectName||words[3])+' · '+id.slice(0,8))])],usageProject,v=>{usageProject=v;usageConversation='all';});
+ const available=groups.filter(g=>usageProject==='all'||(g.projectId||'unknown')===usageProject);const conversations=[...new Map(available.map(g=>[g.conversationId||'unknown',g.title||g.conversationId||words[1]])).entries()];
+ if(usageConversation!=='all'&&!conversations.some(([id])=>id===usageConversation))usageConversation='all';
+ picker(words[4],[['all',words[2]],...conversations],usageConversation,v=>usageConversation=v);
+ const r=usagePreview(data.history||[],{model:selected,effort:p.effort||'default',tier:p.tier||'default',planned:plannedRequests,projectId:usageProject,conversationId:usageConversation});
+ const scoped=available.filter(g=>usageConversation==='all'||(g.conversationId||'unknown')===usageConversation);
+ if(data.usage)for(const k of ['inputTokens','outputTokens','requests','measured','unknown'])r[k]=scoped.reduce((n,g)=>n+(g[k]||0),0);
+ host.append(node('p',words[5],'usage-caption'));
  const stats=node('div',null,'stats');for(const [label,value]of [[labels[2],r.inputTokens],[labels[3],r.outputTokens]]){const cell=node('div');cell.append(node('span',label),node('strong',number(value)),node('small','tokens'));stats.append(cell);}host.append(stats);
  const row=node('label',null,'usage-plan');row.append(node('span',labels[4]));const select=node('select');select.setAttribute('aria-label',labels[4]);for(const n of [1,5,10,20]){const o=node('option',n+' '+labels[5]);o.value=String(n);select.append(o);}select.value=String(plannedRequests);select.onchange=()=>{plannedRequests=Number(select.value);renderUsage();};row.append(select);host.append(row);
- host.append(node('strong',r.forecast?number(r.forecast.low)+' – '+number(r.forecast.high)+' '+labels[6]:labels[7],'usage-forecast'),node('p',r.sampleCount+' '+labels[12]+' · '+r.requests+' '+labels[15]+' · '+r.unknown+' '+labels[13],'usage-caption'),node('p',labels[11],'usage-caption'),node('p',labels[10],'usage-caption'),node('p',labels[9],'usage-note'));
+ host.append(node('strong',r.forecast?number(r.forecast.low)+' – '+number(r.forecast.high)+' '+labels[6]:labels[7],'usage-forecast'),node('p',r.sampleCount+' '+labels[12]+' · '+r.requests+' '+labels[15]+' · '+r.unknown+' '+labels[13],'usage-caption'),node('p',labels[11],'usage-caption'),node('p',labels[9],'usage-note'));
  if(p.tier==='priority')host.append(node('p',labels[14],'usage-note'));
  const link=node('a',labels[8],'secondary-button');link.href='https://chatgpt.com/settings/usage';link.target='_blank';link.rel='noopener noreferrer';host.append(link);
 }

@@ -1,7 +1,8 @@
-param([switch]$CheckOnly)
+﻿param([switch]$CheckOnly)
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false)
 $root=$PSScriptRoot
+$version=(Get-Content -LiteralPath (Join-Path $root 'package.json') -Raw|ConvertFrom-Json).version
 $runtime=Join-Path $root 'runtime/node.exe'
 $exe=Join-Path $env:LOCALAPPDATA 'Programs/antigravity/Antigravity.exe'
 $resources=Join-Path (Split-Path $exe) 'resources'
@@ -33,7 +34,7 @@ try {
   New-Item -ItemType Directory -Force -Path $state,$pluginRoot | Out-Null
   $stamp=Get-Date -Format 'yyyyMMdd-HHmmss-fff'
   $installParent=Join-Path $env:LOCALAPPDATA 'Programs/AntigravityGptBridge'
-  $app=Join-Path $installParent ('0.6.4-'+$stamp)
+  $app=Join-Path $installParent ($version+'-'+$stamp)
   SafeChild $installParent $app
   Write-Output 'Installing bundled application...'
   New-Item -ItemType Directory -Force -Path $app | Out-Null
@@ -77,9 +78,9 @@ try {
   $node=Join-Path $app 'runtime/node.exe'
   Start-Process -FilePath $node -ArgumentList ('"'+(Join-Path $app 'server.mjs')+'"') -WorkingDirectory $app -WindowStyle Hidden -RedirectStandardOutput (Join-Path $state 'service.log') -RedirectStandardError (Join-Path $state 'service-error.log') | Out-Null
   $ready=$false
-  for($i=0;$i -lt 40;$i++){Start-Sleep -Milliseconds 250;try{$status=Invoke-RestMethod 'http://127.0.0.1:57334/health' -TimeoutSec 2;if($status.version -eq '0.6.4'){$ready=$true;break}}catch{}}
+  for($i=0;$i -lt 40;$i++){Start-Sleep -Milliseconds 250;try{$status=Invoke-RestMethod 'http://127.0.0.1:57334/health' -TimeoutSec 2;if($status.version -eq $version){$ready=$true;break}}catch{}}
   if(-not $ready){throw 'The bridge did not start. See the local service-error.log under AntigravityGptBridge.'}
-  SaveJson @{version='0.6.4';app=$app;installedAt=[DateTime]::UtcNow.ToString('o')} (Join-Path $state 'installation.json')
+  SaveJson @{version=$version;app=$app;installedAt=[DateTime]::UtcNow.ToString('o')} (Join-Path $state 'installation.json')
   $shell=New-Object -ComObject WScript.Shell
   $shortcut=$shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'Let me use GPT.lnk'))
   $shortcut.TargetPath=$node

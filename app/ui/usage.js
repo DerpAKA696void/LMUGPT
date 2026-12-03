@@ -1,6 +1,6 @@
 // Observed tokens are not a currency or a ChatGPT quota conversion.
-export function usagePreview(history=[],{model,effort='default',tier='default',planned=1}={}){
- const rows=history.filter(r=>r.model===model),known=rows.filter(r=>Number.isFinite(r.inputTokens)&&r.inputTokens>=0&&Number.isFinite(r.outputTokens)&&r.outputTokens>=0);
+export function usagePreview(history=[],{model,effort='default',tier='default',planned=1,projectId='all',conversationId='all'}={}){
+ const rows=history.filter(r=>r.model===model&&(projectId==='all'||(r.projectId||'unknown')===projectId)&&(conversationId==='all'||(r.rootConversationId||r.conversationId||'unknown')===conversationId)),known=rows.filter(r=>Number.isFinite(r.inputTokens)&&r.inputTokens>=0&&Number.isFinite(r.outputTokens)&&r.outputTokens>=0);
  const sum=k=>known.reduce((n,r)=>n+(Number.isFinite(r[k])&&r[k]>=0?r[k]:0),0);
  const samples=known.filter(r=>r.completed&&r.effort===effort&&r.requestedTier===tier).slice(-20);
  const count=Number.isInteger(planned)?Math.min(100,Math.max(1,planned)):1;

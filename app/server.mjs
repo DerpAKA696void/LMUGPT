@@ -1,3 +1,4 @@
+import {usageLedger,resolveScope} from './usage-ledger.mjs';
 import {toolChain} from './advanced-test.mjs';
 import {attemptStore,authPublic,recoverAuthorization} from './auth-flow.mjs';
 import {randomUUID} from 'node:crypto';
@@ -12,7 +13,7 @@ import {host,stateDir,signedIn,begin,finish,accessToken} from './auth.mjs';
 import {translate,sse,mapper,chatUsage} from './protocol.mjs';
 import {capabilities,applyPreference,preferenceStore} from './settings.mjs';
 import {message,resolveLocale,localizeErrorInfo,validationMessageKey} from './locales.mjs';
-const version='0.6.5',root=path.dirname(fileURLToPath(import.meta.url));
+const version='0.6.6',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
@@ -23,7 +24,8 @@ models=models.filter(m=>m&&typeof m.slug==='string'&&m.slug.startsWith('gpt-'));
 if(!lastRequest||typeof lastRequest!=='object'||Array.isArray(lastRequest))lastRequest=null;
 const json=(res,data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
 const history=historyStore(path.join(stateDir,'request-history.json'));
-function record(value){lastRequest=value;try{history.add(value);}catch{console.error('無法保存請求統計；本次結果仍可在面板查看。');}}
+const ledger=usageLedger(path.join(stateDir,'usage-ledger.json'),history.list());
+function record(value){lastRequest=value;try{ledger.add(value);history.add(value);}catch{console.error('無法保存請求統計；本次結果仍可在面板查看。');}}
 async function catalog(){
   if(!catalogRequest)catalogRequest=(async()=>{const r=await fetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+await accessToken()},signal:AbortSignal.timeout(30000)});if(!r.ok)throw await upstreamRejection(r,{catalog:true});const b=await r.json();if(!Array.isArray(b.models))throw new Error('模型清單格式無法辨識');models=b.models.filter(m=>m?.visibility==='list'&&typeof m.slug==='string'&&m.slug.startsWith('gpt-'));fs.writeFileSync(catalogFile,JSON.stringify(models));return models;})().finally(()=>{catalogRequest=null;});
   return catalogRequest;
@@ -75,7 +77,7 @@ async function inference(body,signal,trace){
   return {response:r,effort:payload.reasoning?.effort||'default',tier:payload.service_tier||'default'};
 }
 async function read(req){const chunks=[];let size=0;for await(const b of req){size+=b.length;if(size>16*1024*1024)throw new Error('請求過大');chunks.push(b);}return Buffer.concat(chunks).toString('utf8');}
-function state(locale='zh-TW'){return {version,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests,history:history.list(),routes:readRoutes()};}
+function state(locale='zh-TW'){return {version,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests,history:history.list(),usage:ledger.list(),routes:readRoutes()};}
 function readRoutes(){try{return Object.fromEntries(JSON.parse(fs.readFileSync(path.join(os.homedir(),'.gemini','antigravity','custom_models.json'),'utf8')).models.filter(m=>m.name.startsWith('models/chatgpt-plan-')).map(m=>[m.externalModelName,{timeout:180000,idleTimeout:30000,maxRetries:0,fallbackModels:[],...routing(m)}]));}catch{return {};}}
 function sync(locale='zh-TW'){
   const enabled=models.filter(m=>prefs.data.models[m.slug]?.enabled!==false);if(!models.length)throw new Error('請先讀取帳號模型');
@@ -88,7 +90,7 @@ function sync(locale='zh-TW'){
     return {name,displayName:(m.display_name||m.slug)+' · '+message('subscription',locale),description:'ChatGPT plan usage through official OAuth',provider:'openai',apiFormat:'openai',apiKey:previous?.apiKey||host.key,encrypted:previous?.encrypted||false,apiUrl:origin+'/v1',externalModelName:m.slug,enabled:true,maxRetries:0,timeout:180000,...routing(previous),contextWindow:m.context_window,supportsVision:(m.input_modalities||[]).includes('image'),supportsThinking:true,...(p?.effort?{reasoningEffort:p.effort}:{})};
   }));fs.writeFileSync(file+'.bridge-tmp',JSON.stringify(old,null,2));fs.renameSync(file+'.bridge-tmp',file);return enabled.length;
 }
-export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null,infer=inference,totalMs=180000,heartbeatMs=10000}={}){
+export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null,scope={},infer=inference,totalMs=180000,heartbeatMs=10000}={}){
   const id=randomUUID(),trace={start:Date.now(),upstreamStatus:null,upstreamHeadersMs:null};res.setHeader('X-Request-ID',id);
   let cancelSource=null,stopHeartbeat=()=>{};const ctrl=new AbortController();let timedOut=false;const closed=()=>{if(!res.writableEnded){cancelSource='downstream';ctrl.abort();}};res.on('close',closed);const timer=setTimeout(()=>{timedOut=true;cancelSource='total_timeout';ctrl.abort();},totalMs);const start=trace.start;let firstSse=null,firstToken=null,metrics=responseMetrics(null),effective;
   activeRequests++;
@@ -105,14 +107,14 @@ export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null
       else{text+=d.content||'';for(const t of d.tool_calls||[]){calls[t.index]??={id:t.id,type:'function',function:{name:t.function.name,arguments:''}};calls[t.index].function.arguments+=t.function.arguments||'';}}
     }
     if(!map.completed){const error=new Error('Inference did not complete');error.code='INCOMPLETE_RESPONSE';error.reason='stream_closed';throw error;}
-    record({id,parentId,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:finishReason,cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
+    record({...scope,id,parentId,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:finishReason,cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
     if(probe)return {message:message(text.trim()==='BRIDGE_OK'?'testPassed':'testDifferent',locale)};
     if(body.stream)res.end('data: [DONE]\n\n');else json(res,{id:'chatcmpl-bridge',object:'chat.completion',model:body.model,choices:[{index:0,message:{role:'assistant',content:text,...(calls.length?{tool_calls:calls}:{})},finish_reason:finishReason}],usage});
   }catch(error){
     const info=requestErrorInfo(error,{timedOut,cancelled:ctrl.signal.aborted});
     const rejectedStatus=trace.upstreamStatus??info.upstreamStatus;
     const httpStatus=timedOut?504:cancelSource?499:[401,403,429,503].includes(rejectedStatus)?rejectedStatus:502;
-    record({id,parentId,outcomeStatus:httpStatus,httpStatus:res.headersSent?res.statusCode:httpStatus,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,outcome:timedOut?'timeout':cancelSource?'cancelled':error.code==='EMPTY_RESPONSE'?'empty':error.code==='INCOMPLETE_RESPONSE'?'incomplete':'failed',reason:error.reason||null,cancelSource,model:body?.model||null,effort:effective?.effort??null,requestedTier:effective?.tier??null,...metrics,completed:false,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...info});
+    record({...scope,id,parentId,outcomeStatus:httpStatus,httpStatus:res.headersSent?res.statusCode:httpStatus,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,outcome:timedOut?'timeout':cancelSource?'cancelled':error.code==='EMPTY_RESPONSE'?'empty':error.code==='INCOMPLETE_RESPONSE'?'incomplete':'failed',reason:error.reason||null,cancelSource,model:body?.model||null,effort:effective?.effort??null,requestedTier:effective?.tier??null,...metrics,completed:false,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...info});
     const safeError=new Error(info.error);safeError.publicInfo={...info,requestId:id};safeError.httpStatus=httpStatus;throw safeError;
   }finally{activeRequests--;clearTimeout(timer);stopHeartbeat();res.off('close',closed);}
 }
@@ -157,7 +159,7 @@ const server=http.createServer(async(req,res)=>{
       }return json(res,{...state(requestLocale),message:statusMessage});
     }
     if(req.method==='GET'&&url.pathname==='/v1/models'){if(!models.length)await catalog();return json(res,{object:'list',data:models.map(m=>({id:m.slug,object:'model',owned_by:'chatgpt-plan'}))});}
-    if(req.method==='POST'&&url.pathname==='/v1/chat/completions')return await runChat(JSON.parse(await read(req)),res,{parentId:/^[a-f0-9-]{36}$/.test(req.headers['x-lmugpt-parent-id']||'')?req.headers['x-lmugpt-parent-id']:null});
+    if(req.method==='POST'&&url.pathname==='/v1/chat/completions')return await runChat(JSON.parse(await read(req)),res,{scope:resolveScope(req.headers['x-lmugpt-conversation-id'],req.headers['x-lmugpt-project-id']),parentId:/^[a-f0-9-]{36}$/.test(req.headers['x-lmugpt-parent-id']||'')?req.headers['x-lmugpt-parent-id']:null});
     json(res,{error:message('notFound',requestLocale)},404);
   }catch(e){const info=e.publicInfo?{...localizeErrorInfo(e.publicInfo,requestLocale),...upstreamMetadata(e.publicInfo),requestId:e.publicInfo.requestId}:requestErrorInfo(e,{locale:requestLocale});if(res.destroyed)return;if(res.headersSent){res.write('data: '+JSON.stringify({error:{message:info.error,code:info.errorCode,...upstreamMetadata(info),...(info.requestId?{requestId:info.requestId}:{})}})+'\n\n');res.end();}else json(res,info,e.httpStatus||400);}
 });

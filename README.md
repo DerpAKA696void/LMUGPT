@@ -124,3 +124,10 @@ Optional advanced tests run a fixed echo tool chain with streaming, tool results
 The panel shows the selected model's recorded input/output tokens within the latest 200 LMUGPT attempts, plus the number of attempts with missing usage. Cached input and reasoning output are subsets, not added twice. A preview for 1/5/10/20 future requests uses the observed min/max token range from the latest 20 successful samples with matching model, requested effort and requested tier, requiring at least 3 samples. This is a historical workload estimate, not a forecast guarantee, a billing amount, or remaining ChatGPT allowance. Longer context and tool loops can exceed the range. No price or quota conversion is invented.
 
 The panel links to [ChatGPT usage settings](https://chatgpt.com/settings/usage), following [OpenAI usage UI guidance](https://developers.openai.com/siwc/ui-ux-guidelines). Usage in other apps is not included in the local history. No additional live inference is needed to calculate the preview.
+
+
+### 0.6.6 — Project and conversation token accounting
+
+The usage panel filters cumulative recorded input/output tokens by project and conversation for the selected model. Native Swarm child conversations aggregate under their root conversation. Project labels use the local workspace folder name; conversation labels come from local Antigravity metadata. These labels are not sent upstream or included in diagnostic exports.
+
+Accounting persists separately from the latest 200 diagnostic records and survives restarts. On first launch, only surviving history can be imported; older requests cannot be reconstructed. Requests without an identifiable scope appear under Unclassified. Missing provider usage is counted as unknown, not zero. Cache input and reasoning output remain subsets, not additional tokens. These are local LMUGPT measurements, not account-wide usage, remaining subscription allowance, or a monetary bill. Forecasts use only recent matching scope/model/settings samples.

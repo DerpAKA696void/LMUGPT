@@ -8,7 +8,7 @@ const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'lmugpt-metrics-'));
 const previous=process.env.LOCALAPPDATA;process.env.LOCALAPPDATA=temporary;
 const {requestErrorInfo,responseMetrics,upstreamRejection}=await import('./server.mjs');
 if(previous===undefined)delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=previous;
-after(()=>{fs.unlinkSync(path.join(temporary,'AntigravityGptBridge','host.json'));fs.rmdirSync(path.join(temporary,'AntigravityGptBridge'));fs.rmdirSync(temporary);});
+after(()=>{fs.unlinkSync(path.join(temporary,'AntigravityGptBridge','usage-ledger.json'));fs.unlinkSync(path.join(temporary,'AntigravityGptBridge','host.json'));fs.rmdirSync(path.join(temporary,'AntigravityGptBridge'));fs.rmdirSync(temporary);});
 test('service-reported effort and tier are distinct from requested settings',()=>{
   const metrics=responseMetrics({service_tier:'default',reasoning:{effort:'medium'},usage:{input_tokens:18,output_tokens:9,input_tokens_details:{cached_tokens:0},output_tokens_details:{reasoning_tokens:3}}});
   assert.deepEqual(metrics,{actualTier:'default',actualEffort:'medium',inputTokens:18,outputTokens:9,reasoningTokens:3,cachedInputTokens:0});
