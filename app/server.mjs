@@ -57,7 +57,7 @@ export async function upstreamRejection(response,{catalog=false,maxBytes=16384,t
   const body=await Promise.race([(async()=>{let size=0;const chunks=[];for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes)throw new Error('Error body limit');chunks.push(value);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Error body timeout')),timeoutMs);})]);
   const code=typeof body?.error==='object'?body.error?.code:body?.code;
   if(upstreamCodes.has(code))error.upstreamCode=code;
- }catch{}finally{clearTimeout(timer);await reader.cancel().catch(()=>{});}
+ }catch{}finally{clearTimeout(timer);void reader.cancel().catch(()=>{});}
  // Never retain upstream descriptions, detail strings, prompts or credentials.
  const safe=upstreamMetadata(error);delete error.upstreamRequestId;Object.assign(error,safe);return error;
 }
@@ -110,7 +110,8 @@ export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null
     if(body.stream)res.end('data: [DONE]\n\n');else json(res,{id:'chatcmpl-bridge',object:'chat.completion',model:body.model,choices:[{index:0,message:{role:'assistant',content:text,...(calls.length?{tool_calls:calls}:{})},finish_reason:finishReason}],usage});
   }catch(error){
     const info=requestErrorInfo(error,{timedOut,cancelled:ctrl.signal.aborted});
-    const httpStatus=timedOut?504:cancelSource?499:[401,403,429,503].includes(trace.upstreamStatus)?trace.upstreamStatus:502;
+    const rejectedStatus=trace.upstreamStatus??info.upstreamStatus;
+    const httpStatus=timedOut?504:cancelSource?499:[401,403,429,503].includes(rejectedStatus)?rejectedStatus:502;
     record({id,parentId,outcomeStatus:httpStatus,httpStatus:res.headersSent?res.statusCode:httpStatus,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,outcome:timedOut?'timeout':cancelSource?'cancelled':error.code==='EMPTY_RESPONSE'?'empty':error.code==='INCOMPLETE_RESPONSE'?'incomplete':'failed',reason:error.reason||null,cancelSource,model:body?.model||null,effort:effective?.effort??null,requestedTier:effective?.tier??null,...metrics,completed:false,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...info});
     const safeError=new Error(info.error);safeError.publicInfo={...info,requestId:id};safeError.httpStatus=httpStatus;throw safeError;
   }finally{activeRequests--;clearTimeout(timer);stopHeartbeat();res.off('close',closed);}

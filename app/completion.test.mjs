@@ -34,3 +34,7 @@ test('authorization and quota rejection preserve upstream status and safe diagno
   const row=lastRecord();assert.equal(row.upstreamStatus,status);assert.equal(row.outcomeStatus,status);assert.equal(row.httpStatus,stream?200:status);assert.equal(row.upstreamCode,'subscription_sharing_user_not_eligible');assert.equal(row.upstreamRequestId,'req_fixture123');assert.equal(row.completed,false);assert.equal(attempts,1);assert.ok(!JSON.stringify(row).includes('PRIVATE_CONTEXT'));
  }
 });
+test('catalog rejection before inference headers preserves actionable status',async()=>{
+ await assert.rejects(runChat({model:'gpt-test',stream:false},response(),{infer:async()=>{throw await upstreamRejection(Response.json({error:{code:'subscription_sharing_usage_limit_exceeded'}},{status:429}),{catalog:true});}}),error=>error.httpStatus===429);
+ const row=lastRecord();assert.equal(row.upstreamStatus,429);assert.equal(row.outcomeStatus,429);assert.equal(row.httpStatus,429);assert.equal(row.completed,false);
+});

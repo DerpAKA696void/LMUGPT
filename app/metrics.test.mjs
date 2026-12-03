@@ -43,3 +43,7 @@ test('oversized and stalled error bodies are bounded and cancelled',async()=>{
  const stalled=new Response(new ReadableStream({cancel(){cancelled++;}}),{status:503});
  const before=Date.now();await upstreamRejection(stalled,{timeoutMs:20});assert.equal(cancelled,2);assert.ok(Date.now()-before<1000);
 });
+test('a stalled cancellation cannot hold the upstream error deadline open',async()=>{
+ let cancelled=0;const response=new Response(new ReadableStream({cancel(){cancelled++;return new Promise(()=>{});}}),{status:503});
+ let timer;try{const result=await Promise.race([upstreamRejection(response,{timeoutMs:20}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Cancellation blocked error response')),300);})]);assert.equal(result.upstreamStatus,503);assert.equal(cancelled,1);}finally{clearTimeout(timer);}
+});
