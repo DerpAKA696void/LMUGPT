@@ -5,7 +5,7 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 **Windows x64 · tested with Antigravity 2.37.0 · experimental independent integration.**
 
-**macOS preview (0.7.0-beta.2):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.2/LMUGPT-macOS-arm64-0.7.0-beta.2.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.2/LMUGPT-macOS-x64-0.7.0-beta.2.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.2/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable remains 0.6.4.
+**macOS preview (0.7.0-beta.2):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.2/LMUGPT-macOS-arm64-0.7.0-beta.2.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.2/LMUGPT-macOS-x64-0.7.0-beta.2.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.2/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable is 0.6.5.
 
 ## Account eligibility
 
@@ -15,7 +15,7 @@ ChatGPT plan usage currently requires an **eligible ChatGPT Plus or Pro account*
 
 ## Download and install
 
-Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.4/LMUGPT-Setup-0.6.4.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.5/LMUGPT-Setup-0.6.5.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
@@ -23,7 +23,7 @@ The repository root is an Antigravity plugin. A plugin-only installation require
 
 ## Uninstall / 解除安裝 (0.6.1)
 
-Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.4.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.4/LMUGPT-Uninstall-0.6.4.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
+Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.5.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.5/LMUGPT-Uninstall-0.6.5.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
 
 The uninstaller removes LMUGPT's runtime, panel, Start menu shortcut and `models/chatgpt-plan-*` model entries. Local sign-in, settings and diagnostics are **retained by default** for reinstallation. Check the explicit data-deletion option to delete them permanently. This removes local credentials; it does not revoke account authorization on OpenAI's servers.
 
@@ -57,6 +57,16 @@ Recovery is bounded to one automatic restart. A second rejection returns `TOKEN_
 
 快速選項會請求 priority 服務，但服務可能回退 default。UI 顯示服務實際回報；測試中曾發生回退，不能保證加速。
 
+## Comparing models and Swarm workloads
+
+Verify the desktop dispatch before comparing speed: save the LMUGPT preference, synchronize the native model menu, select the matching `ChatGPT subscription` model in the Antigravity composer, and send a short marker task. Match its time and model to the Bridge request history; when available, join the Bridge `parentId` with the native proxy diagnostic request ID. A model selected only inside the LMUGPT settings panel does not select the conversation model. A direct Bridge test or a simulated tool chain must not be reported as a desktop Swarm run.
+
+For a bounded comparison, give each model a fresh copy of the same small project, identical acceptance checks and the same allowed tools. Start with **low effort and standard service tier** where the account catalog supports them; record the effective requested and service-reported settings, and label unsupported/mismatched settings instead of treating them as equivalent. Record completion time, first usable output, correctness, failures and measured input/output/cache/reasoning tokens. Repeat before drawing rankings; one run is only a sample. A lower token count is not a known percentage of subscription allowance, and cached/reasoning counts are subsets rather than extra tokens.
+
+Use one agent as the baseline for small tasks. Compare Swarm separately with at most **two workers** on independent subtasks, explicit handoff results and a coordinator acceptance check. Save the visible agent messages and tool outcomes for that synthetic project, with timestamps, model and request IDs; exclude credentials, unrelated conversations and private project files. Collaboration overhead and repeated context can increase time or token use, so compare total requests and tokens as well as wall time. These practices make results reviewable; they do not promise general speed or allowance savings.
+
+**繁體中文：** 先確認真正從 Antigravity 對話框派送到所選模型，再比較相同專案與驗收條件。可支援時以低思考強度、標準速度作為起點，記錄實際設定與用量。小任務先測單代理；Swarm 另測最多兩個工作代理，保留此測試專案的可見交流與工具結果。單次結果不能推論普遍快慢，也不能將 token 直接換算為訂閱額度節省比例。
+
 ## Privacy and compatibility
 
 OAuth uses the public OpenAI SIWC flow and Responses endpoint. Each user signs in separately. Credentials are encrypted with Windows DPAPI for the current Windows account. No account token, API key, conversation, or personal model catalog is included in this repository or releases.
@@ -69,7 +79,13 @@ Antigravity updates may require reinstalling the integration. Supported models a
 
 App source: app/. Plugin entry: sidecars/panel/. Run `npm test --prefix app`. For a local Windows bridge run `node app/server.mjs`; installation is required for native model integration. Build instructions are in BUILD.md.
 
-22 bridge, panel and language tests pass; 34 native context-help and language IPC tests pass. The previous integration smoke test in Antigravity returned BRIDGE_NATIVE_OK using GPT-6.2-Sol with medium effort. A 0.4 panel test returned BRIDGE_OK and the service explicitly reported medium effort, matching the requested setting. This verifies request routing and service acknowledgment, not a comparative quality or speed benchmark.
+Version 0.6.5 passes 50 bridge, authorization, panel, language, usage and reliability regression tests. The earlier native context-help and language IPC suite passed 34 tests. The previous integration smoke test in Antigravity returned BRIDGE_NATIVE_OK using GPT-6.2-Sol with medium effort. A 0.4 panel test returned BRIDGE_OK and the service explicitly reported medium effort, matching the requested setting. These historical smoke checks verify request routing and service acknowledgment.
+
+The [December 3 native desktop comparison](benchmarks/native-20261203/report.md) records Luna, Sol and Astra on the same small coding task, plus a real two-worker Swarm with visible exchanges. The measured runtime was Bridge 0.6.0 on Antigravity 2.37.0; it is baseline evidence, not a before/after speed claim for 0.6.5. One sample per model is not a general ranking.
+
+## Usage and upstream failures 0.6.5
+
+Terminal usage is retained when the upstream response completes, fails or is incomplete. Streaming and non-streaming compatibility responses preserve reported cache and reasoning counters without counting those subsets twice. Unknown counters remain unknown. Error bodies are limited to 16 KiB and 1.5 seconds; a stalled body cancellation cannot hold up error reporting. Recognized upstream codes and safe request IDs are retained without provider messages, prompts or credentials. Catalog and inference rejections preserve 401/403/429/503 outcomes. These changes add no automatic inference retries and do not establish faster model generation or a percentage reduction in subscription use.
 
 ## Credits
 

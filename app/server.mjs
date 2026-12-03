@@ -9,10 +9,10 @@ import os from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {once} from 'node:events';
 import {host,stateDir,signedIn,begin,finish,accessToken} from './auth.mjs';
-import {translate,sse,mapper} from './protocol.mjs';
+import {translate,sse,mapper,chatUsage} from './protocol.mjs';
 import {capabilities,applyPreference,preferenceStore} from './settings.mjs';
 import {message,resolveLocale,localizeErrorInfo,validationMessageKey} from './locales.mjs';
-const version='0.6.4',root=path.dirname(fileURLToPath(import.meta.url));
+const version='0.6.5',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
@@ -25,7 +25,7 @@ const json=(res,data,status=200)=>{res.writeHead(status,{'Content-Type':'applica
 const history=historyStore(path.join(stateDir,'request-history.json'));
 function record(value){lastRequest=value;try{history.add(value);}catch{console.error('無法保存請求統計；本次結果仍可在面板查看。');}}
 async function catalog(){
-  if(!catalogRequest)catalogRequest=(async()=>{const r=await fetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+await accessToken()},signal:AbortSignal.timeout(30000)});if(!r.ok)throw new Error('讀取模型失敗（'+r.status+'）');const b=await r.json();if(!Array.isArray(b.models))throw new Error('模型清單格式無法辨識');models=b.models.filter(m=>m?.visibility==='list'&&typeof m.slug==='string'&&m.slug.startsWith('gpt-'));fs.writeFileSync(catalogFile,JSON.stringify(models));return models;})().finally(()=>{catalogRequest=null;});
+  if(!catalogRequest)catalogRequest=(async()=>{const r=await fetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+await accessToken()},signal:AbortSignal.timeout(30000)});if(!r.ok)throw await upstreamRejection(r,{catalog:true});const b=await r.json();if(!Array.isArray(b.models))throw new Error('模型清單格式無法辨識');models=b.models.filter(m=>m?.visibility==='list'&&typeof m.slug==='string'&&m.slug.startsWith('gpt-'));fs.writeFileSync(catalogFile,JSON.stringify(models));return models;})().finally(()=>{catalogRequest=null;});
   return catalogRequest;
 }
 export function requestErrorInfo(error,{timedOut=false,cancelled=false,locale='zh-TW'}={}){
@@ -41,7 +41,25 @@ export function requestErrorInfo(error,{timedOut=false,cancelled=false,locale='z
   else if(/^OpenAI 請求失敗（\d{3}）；請檢查額度、模型與速度權限$/.test(text)||/^讀取模型失敗（\d{3}）$/.test(text))errorCode='UPSTREAM_REJECTED';
   else if(!error?.code&&text==='Inference did not complete')errorCode='INCOMPLETE_RESPONSE';
   else if(error instanceof SyntaxError)errorCode='INVALID_FORMAT';
-  return localizeErrorInfo({error:text,errorCode},locale);
+  return {...localizeErrorInfo({error:text,errorCode},locale),...upstreamMetadata(error)};
+}
+const upstreamCodes=new Set(['server_error','rate_limit_exceeded','insufficient_quota','invalid_api_key','invalid_request_error','model_not_found','subscription_sharing_user_not_eligible','subscription_sharing_usage_limit_exceeded','subscription_sharing_usage_unavailable','subscription_sharing_unsupported_capability','subscription_sharing_route_not_supported','subscription_sharing_invalid_user','subscription_sharing_user_unavailable','chatpass_v2_scope_not_authorized','chatpass_v2_invalid_authorization_context']);
+function upstreamMetadata(value){return {
+ ...(upstreamCodes.has(value?.upstreamCode)?{upstreamCode:value.upstreamCode}:{}),
+ ...(typeof value?.upstreamRequestId==='string'&&/^[a-zA-Z0-9_-]{8,128}$/.test(value.upstreamRequestId)?{upstreamRequestId:value.upstreamRequestId}:{}),
+ ...(Number.isInteger(value?.upstreamStatus)&&value.upstreamStatus>=400&&value.upstreamStatus<=599?{upstreamStatus:value.upstreamStatus}:{})
+};}
+export async function upstreamRejection(response,{catalog=false,maxBytes=16384,timeoutMs=1500}={}){
+ const error=new Error(catalog?'讀取模型失敗（'+response.status+'）':'OpenAI 請求失敗（'+response.status+'）；請檢查額度、模型與速度權限');
+ error.upstreamStatus=response.status;error.httpStatus=[401,403,429,503].includes(response.status)?response.status:502;error.upstreamRequestId=response.headers?.get('x-request-id');
+ const reader=response.body?.getReader();let timer;
+ if(reader)try{
+  const body=await Promise.race([(async()=>{let size=0;const chunks=[];for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxBytes)throw new Error('Error body limit');chunks.push(value);}return JSON.parse(Buffer.concat(chunks).toString('utf8'));})(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Error body timeout')),timeoutMs);})]);
+  const code=typeof body?.error==='object'?body.error?.code:body?.code;
+  if(upstreamCodes.has(code))error.upstreamCode=code;
+ }catch{}finally{clearTimeout(timer);void reader.cancel().catch(()=>{});}
+ // Never retain upstream descriptions, detail strings, prompts or credentials.
+ const safe=upstreamMetadata(error);delete error.upstreamRequestId;Object.assign(error,safe);return error;
 }
 export function responseMetrics(response){
   const count=value=>Number.isFinite(value)&&value>=0?value:null;
@@ -53,7 +71,7 @@ async function inference(body,signal,trace){
   const effective=applyPreference(body,prefs.data.models[body.model],model);const payload=translate(effective);
   const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+await accessToken(),'Content-Type':'application/json'},body:JSON.stringify(payload),signal});
   trace.upstreamStatus=r.status;trace.upstreamHeadersMs=Date.now()-trace.start;
-  if(!r.ok)throw new Error('OpenAI 請求失敗（'+r.status+'）；請檢查額度、模型與速度權限');
+  if(!r.ok)throw await upstreamRejection(r);
   return {response:r,effort:payload.reasoning?.effort||'default',tier:payload.service_tier||'default'};
 }
 async function read(req){const chunks=[];let size=0;for await(const b of req){size+=b.length;if(size>16*1024*1024)throw new Error('請求過大');chunks.push(b);}return Buffer.concat(chunks).toString('utf8');}
@@ -76,11 +94,11 @@ export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null
   activeRequests++;
   try{
     if(body.stream&&!probe){streamHeaders(res,id);stopHeartbeat=heartbeat(res,heartbeatMs);}
-    effective=await infer(body,ctrl.signal,trace);const map=mapper(body.model);let text='',calls=[],finishReason=null;
+    effective=await infer(body,ctrl.signal,trace);const map=mapper(body.model);let text='',calls=[],finishReason=null,usage;
 
     for await(const e of sse(effective.response.body)){
       if(firstSse===null)firstSse=Date.now()-start;
-      if(e.type==='response.completed')metrics=responseMetrics(e.response);
+      if(['response.completed','response.failed','response.incomplete'].includes(e.type)){metrics=responseMetrics(e.response);usage=chatUsage(e.response);}
       const c=map.event(e);if(!c)continue;const d=c.choices[0].delta;if(c.choices[0].finish_reason)finishReason=c.choices[0].finish_reason;
       if(firstToken===null&&(d.content||d.tool_calls))firstToken=Date.now()-start;
       if(body.stream&&!probe){if(!res.write('data: '+JSON.stringify(c)+'\n\n'))await once(res,'drain',{signal:ctrl.signal});}
@@ -89,10 +107,11 @@ export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null
     if(!map.completed){const error=new Error('Inference did not complete');error.code='INCOMPLETE_RESPONSE';error.reason='stream_closed';throw error;}
     record({id,parentId,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:finishReason,cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
     if(probe)return {message:message(text.trim()==='BRIDGE_OK'?'testPassed':'testDifferent',locale)};
-    if(body.stream)res.end('data: [DONE]\n\n');else json(res,{id:'chatcmpl-bridge',object:'chat.completion',model:body.model,choices:[{index:0,message:{role:'assistant',content:text,...(calls.length?{tool_calls:calls}:{})},finish_reason:finishReason}]});
+    if(body.stream)res.end('data: [DONE]\n\n');else json(res,{id:'chatcmpl-bridge',object:'chat.completion',model:body.model,choices:[{index:0,message:{role:'assistant',content:text,...(calls.length?{tool_calls:calls}:{})},finish_reason:finishReason}],usage});
   }catch(error){
     const info=requestErrorInfo(error,{timedOut,cancelled:ctrl.signal.aborted});
-    const httpStatus=timedOut?504:cancelSource?499:trace.upstreamStatus===503?503:502;
+    const rejectedStatus=trace.upstreamStatus??info.upstreamStatus;
+    const httpStatus=timedOut?504:cancelSource?499:[401,403,429,503].includes(rejectedStatus)?rejectedStatus:502;
     record({id,parentId,outcomeStatus:httpStatus,httpStatus:res.headersSent?res.statusCode:httpStatus,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,outcome:timedOut?'timeout':cancelSource?'cancelled':error.code==='EMPTY_RESPONSE'?'empty':error.code==='INCOMPLETE_RESPONSE'?'incomplete':'failed',reason:error.reason||null,cancelSource,model:body?.model||null,effort:effective?.effort??null,requestedTier:effective?.tier??null,...metrics,completed:false,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...info});
     const safeError=new Error(info.error);safeError.publicInfo={...info,requestId:id};safeError.httpStatus=httpStatus;throw safeError;
   }finally{activeRequests--;clearTimeout(timer);stopHeartbeat();res.off('close',closed);}
@@ -140,7 +159,7 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&url.pathname==='/v1/models'){if(!models.length)await catalog();return json(res,{object:'list',data:models.map(m=>({id:m.slug,object:'model',owned_by:'chatgpt-plan'}))});}
     if(req.method==='POST'&&url.pathname==='/v1/chat/completions')return await runChat(JSON.parse(await read(req)),res,{parentId:/^[a-f0-9-]{36}$/.test(req.headers['x-lmugpt-parent-id']||'')?req.headers['x-lmugpt-parent-id']:null});
     json(res,{error:message('notFound',requestLocale)},404);
-  }catch(e){const info=e.publicInfo?{...localizeErrorInfo(e.publicInfo,requestLocale),requestId:e.publicInfo.requestId}:requestErrorInfo(e,{locale:requestLocale});if(res.destroyed)return;if(res.headersSent){res.write('data: '+JSON.stringify({error:{message:info.error,code:info.errorCode}})+'\n\n');res.end();}else json(res,info,e.httpStatus||400);}
+  }catch(e){const info=e.publicInfo?{...localizeErrorInfo(e.publicInfo,requestLocale),...upstreamMetadata(e.publicInfo),requestId:e.publicInfo.requestId}:requestErrorInfo(e,{locale:requestLocale});if(res.destroyed)return;if(res.headersSent){res.write('data: '+JSON.stringify({error:{message:info.error,code:info.errorCode,...upstreamMetadata(info),...(info.requestId?{requestId:info.requestId}:{})}})+'\n\n');res.end();}else json(res,info,e.httpStatus||400);}
 });
 server.requestTimeout=200000;
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)server.listen(port,'127.0.0.1',()=>console.log(`Bridge ${version} ready: ${origin}`));
