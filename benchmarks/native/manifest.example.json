@@ -1,0 +1,12 @@
+{
+  "runs": [
+    {
+      "conversationId": "REPLACE-WITH-YOUR-SYNTHETIC-CONVERSATION-ID",
+      "model": "gpt-6-luna",
+      "label": "Luna low",
+      "kind": "single",
+      "warmup": false,
+      "promptNeedle": "LMUGPT controlled coding benchmark"
+    }
+  ]
+}
