@@ -15,7 +15,7 @@ const runtime=path.join(payload,'runtime');fs.mkdirSync(runtime);fs.copyFileSync
 const target=process.arch==='arm64'?'arm64-apple-macosx14.0':'x86_64-apple-macosx14.0';
 execFileSync('/usr/bin/xcrun',['swiftc','-O','-target',target,path.join(source,'installer/macos/Keychain.swift'),'-o',path.join(runtime,'lmugpt-keychain')],{stdio:'inherit'});
 execFileSync('/usr/bin/xcrun',['swiftc','-O','-target',target,path.join(source,'installer/macos/Manager.swift'),'-o',path.join(contents,'MacOS/LMUGPT')],{stdio:'inherit'});
-const plist={CFBundleIdentifier:'io.github.DerpAKA696void.LMUGPT.manager',CFBundleName:'Let me use GPT',CFBundleDisplayName:'Let me use GPT',CFBundleExecutable:'LMUGPT',CFBundlePackageType:'APPL',CFBundleVersion:'702',CFBundleShortVersionString:'0.7.0',LSMinimumSystemVersion:'14.0',NSHighResolutionCapable:true};
+const plist={CFBundleIdentifier:'io.github.DerpAKA696void.LMUGPT.manager',CFBundleName:'Let me use GPT',CFBundleDisplayName:'Let me use GPT',CFBundleExecutable:'LMUGPT',CFBundlePackageType:'APPL',CFBundleVersion:'703',CFBundleShortVersionString:'0.7.0',LSMinimumSystemVersion:'14.0',NSHighResolutionCapable:true};
 fs.writeFileSync(path.join(contents,'Info.plist'),JSON.stringify(plist));execFileSync('/usr/bin/plutil',['-convert','xml1',path.join(contents,'Info.plist')]);
 fs.writeFileSync(path.join(payload,'mac-build.json'),JSON.stringify({version,arch:process.arch,node:process.version}));
 fs.copyFileSync(path.join(root,'LICENSE'),path.join(payload,'LICENSE'));fs.copyFileSync(path.join(root,'MACOS.md'),path.join(payload,'README-macOS.md'));

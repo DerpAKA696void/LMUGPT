@@ -37,6 +37,16 @@ export async function* sse(stream) {
     if(buffer.length>8*1024*1024) throw new Error('Oversized stream event');
   }
 }
+export function chatUsage(response) {
+  const usage=response?.usage;
+  if(!usage||typeof usage!=='object'||Array.isArray(usage))return undefined;
+  const count=value=>Number.isSafeInteger(value)&&value>=0?value:null;
+  // Details are subsets of the aggregate counts, not additional billed tokens.
+  // Missing service measurements remain unknown, including the total.
+  return {prompt_tokens:count(usage.input_tokens),completion_tokens:count(usage.output_tokens),total_tokens:count(usage.total_tokens),
+    prompt_tokens_details:{cached_tokens:count(usage.input_tokens_details?.cached_tokens)},
+    completion_tokens_details:{reasoning_tokens:count(usage.output_tokens_details?.reasoning_tokens)}};
+}
 export function mapper(model) {
   const calls=new Map();let completed=false,hasOutput=false;
   return {get completed(){return completed;},event(e){
@@ -56,7 +66,7 @@ export function mapper(model) {
       const reason=e.response?.incomplete_details?.reason||e.response?.error?.code||e.error?.code;
       error.reason=['max_output_tokens','content_filter','server_error','rate_limit_exceeded','invalid_prompt','insufficient_quota','subscription_sharing_usage_limit_exceeded','subscription_sharing_usage_unavailable'].includes(reason)?reason:'unspecified';throw error;
     }
-    if(e.type==='response.completed'){if(!hasOutput&&!calls.size){const error=new Error('Empty response');error.code='EMPTY_RESPONSE';throw error;}completed=true;return {...chunk({},calls.size?'tool_calls':'stop'),usage:e.response?.usage?{prompt_tokens:e.response.usage.input_tokens,completion_tokens:e.response.usage.output_tokens,total_tokens:e.response.usage.total_tokens}:undefined};}
+    if(e.type==='response.completed'){if(!hasOutput&&!calls.size){const error=new Error('Empty response');error.code='EMPTY_RESPONSE';throw error;}completed=true;return {...chunk({},calls.size?'tool_calls':'stop'),usage:chatUsage(e.response)};}
     return null;
   }};
 }
