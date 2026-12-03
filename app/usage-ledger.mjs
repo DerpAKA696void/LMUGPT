@@ -91,6 +91,24 @@ export function usageLedger(file,seed=[],{resolve=resolveScope}={}){
  return {add,list:()=>{
   reconcile();write();
   if(errorCode)return {status:'unavailable',errorCode,startedAt:data.startedAt,groups:[],pendingRequests:0,scope:'usage temporarily unavailable; original ledger preserved'};
-  return {status:'available',errorCode:null,startedAt:data.startedAt,groups:[...data.groups.map(g=>({...structuredClone(g),scopeStatus:g.conversationId?'resolved':'unclassified'})),...data.pending.map(g=>({...structuredClone(g),scopeStatus:'pending'}))],pendingRequests:data.pending.reduce((n,g)=>n+g.requests,0),scope:'recorded since ledger creation, plus surviving imported history'};
+  // Conversation titles can arrive after the first request (or be renamed).
+  // Enrich presentation from current native metadata without changing accounting
+  // keys, counters, or the on-disk ledger merely because a label changed.
+  const labels=new Map();
+  const displayGroup=(group,scopeStatus)=>{
+   const result={...structuredClone(group),scopeStatus};
+   if(scopeStatus==='resolved'&&group.conversationId){
+    const key=group.conversationId+'|'+(group.projectId||'');
+    if(!labels.has(key))labels.set(key,scopeFor(group.conversationId,group.projectId));
+    const scope=labels.get(key);
+    if(scope.scopeStatus==='resolved'&&identity(scope.rootConversationId)===group.conversationId){
+     const title=label(scope.title,160),projectName=label(scope.projectName,100);
+     if(title.trim())result.title=title;
+     if(projectName.trim()&&identity(scope.projectId)===group.projectId)result.projectName=projectName;
+    }
+   }
+   return result;
+  };
+  return {status:'available',errorCode:null,startedAt:data.startedAt,groups:[...data.groups.map(g=>displayGroup(g,g.conversationId?'resolved':'unclassified')),...data.pending.map(g=>displayGroup(g,'pending'))],pendingRequests:data.pending.reduce((n,g)=>n+g.requests,0),scope:'recorded since ledger creation, plus surviving imported history'};
  }};
 }

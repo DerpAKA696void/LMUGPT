@@ -147,45 +147,105 @@ function renderDiagnostics(){
 
 
 
-let plannedRequests=5,usageProject='all',usageConversation='all',followConversation=true;
+let plannedRequests=5,usageView='auto',usageSnapshot=null;
+function usageWords(){
+ return locale==='en'?{
+  title:'Conversation usage',current:'Current conversation',all:'All usage',legacy:'Legacy unclassified',plan:'ChatGPT plan',
+  input:'Recorded input',output:'Recorded output',requests:'Recorded requests',models:'Models used',breakdown:'Usage by model',recent:'Recent requests',
+  noContext:'Open or start a conversation in Antigravity to see its own usage.',
+  empty:'No recorded usage for this conversation yet. New completed requests will appear here automatically.',
+  noLegacy:'No unclassified history is recorded.',legacyNote:'These older requests have no conversation identity. They are preserved here and are not assigned to a conversation.',
+  legacyHidden:'older requests are preserved in Legacy unclassified and are not included here.',viewLegacy:'View old records',
+  unavailable:'Usage temporarily unavailable. The original usage file is preserved. Model settings and connection features remain available.',
+  cumulative:'Cumulative recorded usage across all models in this conversation, including attributed Swarm workers.',
+  totalNote:'All recorded conversations and unclassified history. Model settings do not change these totals.',
+  subset:'Cached input and reasoning output are subsets, not additional tokens.',cache:'Cached input',reasoning:'Reasoning output',unknown:'requests without complete usage',
+  pending:'requests pending attribution. These totals are provisional; forecasts are paused until the parent conversation is known.',
+  pendingOther:'other requests are pending attribution and are not included in this conversation.',
+  unnamed:'Unnamed conversation',history:'Recorded conversations',open:'View data',back:'Back to all usage',noConversations:'No identified conversations have been recorded yet.',
+  recentNote:'Available recent records only (up to 200 across LMUGPT). This list is not the cumulative ledger.',noRecent:'No recent request records for this view.',
+  complete:'Completed',failed:'Not completed',timeUnknown:'Time unavailable',
+  forecast:'Preview for the model selected in settings',planned:'Estimated next requests',samples:'matching samples',notEnough:'Not enough samples (need 3 matching successful requests).',
+  estimateNote:'An estimate from matching recent requests, not a guarantee. Longer context and tool loops can use more.',
+  disclaimer:'Local LMUGPT measurements, not remaining ChatGPT allowance or a monetary bill.',manage:'Manage ChatGPT usage'
+ }:locale==='zh-CN'?{
+  title:'对话用量',current:'当前对话',all:'全部用量',legacy:'未分类旧记录',plan:'ChatGPT 订阅',input:'已记录输入',output:'已记录输出',requests:'已记录请求',models:'使用模型',breakdown:'各模型用量',recent:'最近请求',
+  noContext:'请在 Antigravity 打开或开始一段对话，即可查看它自己的用量。',empty:'此对话尚无已记录用量。新请求完成后会自动显示。',noLegacy:'目前没有未分类的旧记录。',legacyNote:'这些旧请求没有对话识别资料，仍完整保存在这里，不会自动算进任何对话。',legacyHidden:'笔旧请求保存在「未分类旧记录」，未计入此对话。',viewLegacy:'查看旧记录',
+  unavailable:'用量暂不可用。原始用量文件已保留，模型设置与连接功能仍可使用。',cumulative:'此对话所有模型的累计已记录用量，包含已归属的 Swarm 子任务。',totalNote:'所有已记录对话与未分类旧记录的合计，不受模型设置选择影响。',subset:'缓存输入与推理输出是其中子集，不重复加总。',cache:'缓存输入',reasoning:'推理输出',unknown:'笔请求未完整报告用量',
+  pending:'笔请求待归属。目前数值为暂存用量；确认父对话前暂停预估。',pendingOther:'笔其他请求待归属，尚未计入此对话。',unnamed:'未命名对话',history:'已记录对话',open:'查看数据',back:'返回全部用量',noConversations:'尚无可识别的对话记录。',recentNote:'仅显示 LMUGPT 最近最多 200 笔中仍保留的记录，并非累计账本。',noRecent:'此范围没有近期请求记录。',complete:'已完成',failed:'未完成',timeUnknown:'时间未记录',
+  forecast:'设置中所选模型的用量预估',planned:'后续请求预估',samples:'笔匹配样本',notEnough:'样本不足：需 3 笔相同设置的成功请求。',estimateNote:'仅按近期匹配请求估算，不是保证；上下文变长或工具循环可能增加用量。',disclaimer:'这是 LMUGPT 本机记录，不是 ChatGPT 剩余额度或金额账单。',manage:'管理 ChatGPT 用量'
+ }:{
+  title:'對話用量',current:'目前對話',all:'全部用量',legacy:'未分類舊紀錄',plan:'ChatGPT 訂閱',input:'已記錄輸入',output:'已記錄輸出',requests:'已記錄請求',models:'使用模型',breakdown:'各模型用量',recent:'最近請求',
+  noContext:'請在 Antigravity 開啟或開始一段對話，即可查看它自己的用量。',empty:'此對話尚無已記錄用量。新請求完成後會自動顯示。',noLegacy:'目前沒有未分類的舊紀錄。',legacyNote:'這些舊請求沒有對話識別資料，仍完整保存在這裡，不會自動算進任何對話。',legacyHidden:'筆舊請求保存在「未分類舊紀錄」，未計入此對話。',viewLegacy:'查看舊紀錄',
+  unavailable:'用量暫不可用。原始用量檔已保留，模型設定與連線功能仍可使用。',cumulative:'此對話所有模型的累計已記錄用量，包含已歸屬的 Swarm 子任務。',totalNote:'所有已記錄對話與未分類舊紀錄的合計，不受模型設定選擇影響。',subset:'快取輸入與推理輸出是其中子集，不重複加總。',cache:'快取輸入',reasoning:'推理輸出',unknown:'筆請求未完整回報用量',
+  pending:'筆請求待歸屬。目前數值為暫存用量；確認父對話前暫停預估。',pendingOther:'筆其他請求待歸屬，尚未計入此對話。',unnamed:'未命名對話',history:'已記錄對話',open:'查看數據',back:'返回全部用量',noConversations:'尚無可識別的對話紀錄。',recentNote:'僅顯示 LMUGPT 最近最多 200 筆中仍保留的紀錄，並非累計帳本。',noRecent:'此範圍沒有近期請求紀錄。',complete:'已完成',failed:'未完成',timeUnknown:'時間未記錄',
+  forecast:'設定中所選模型的用量預估',planned:'後續請求預估',samples:'筆匹配樣本',notEnough:'樣本不足：需 3 筆相同設定的成功請求。',estimateNote:'僅按近期匹配請求估算，不是保證；上下文變長或工具循環可能增加用量。',disclaimer:'這是 LMUGPT 本機紀錄，不是 ChatGPT 剩餘額度或金額帳單。',manage:'管理 ChatGPT 用量'
+ };
+}
+function usageLabel(value,fallback){
+ // Internal identifiers are used only for matching, never as visible names.
+ const text=typeof value==='string'?value.replace(/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/ig,'').replace(/[\u0000-\u001f]/g,' ').trim():'';
+ return text||fallback;
+}
 function renderUsage(){
- const labels=locale==='en'?['GPT usage & spend preview','Using ChatGPT plan','Recorded input','Recorded output','Estimated next requests','requests','tokens','Not enough samples (need 3 matching successful requests).','Manage ChatGPT usage','No quota or monetary conversion is supplied by this integration. This is recorded LMUGPT usage, not account-wide remaining allowance.','Recent 200 records only · cached input and reasoning are subsets, not extra tokens.','Observed range, not a guarantee; larger context or tool loops can exceed it.','matching samples','requests without complete usage','Priority can use your plan or credits faster.','recorded requests']:locale==='zh-CN'?['GPT 用量与花费预览','正在使用 ChatGPT 订阅','已记录输入','已记录输出','后续请求预估','次请求','tokens','样本不足：需 3 笔相同设置的成功请求。','管理 ChatGPT 用量','此集成未提供额度或金额换算。这是 LMUGPT 已记录用量，不是账号总用量或剩余额度。','仅最近 200 笔记录 · 缓存输入和推理属于其中子集，不重复计费统计。','仅按历史范围估算，不是保证；上下文变长或多轮工具调用可能超出。','笔匹配样本','笔未完整回报用量','快速模式可能更快消耗订阅额度或点数。','笔已记录请求']:['GPT 用量與花費預覽','正在使用 ChatGPT 訂閱','已記錄輸入','已記錄輸出','後續請求預估','次請求','tokens','樣本不足：需 3 筆相同設定的成功請求。','管理 ChatGPT 用量','此整合未提供額度或金額換算。這是 LMUGPT 已記錄用量，不是帳號總用量或剩餘額度。','僅最近 200 筆紀錄 · 快取輸入與推理屬於其中子集，不重複加總。','僅按歷史範圍估算，不是保證；上下文變長或多輪工具呼叫可能超出。','筆匹配樣本','筆未完整回報用量','快速模式可能更快消耗訂閱額度或點數。','筆已記錄請求'];
- let host=$('usagePreview');if(!host){host=node('section',null,'card usage-card');host.id='usagePreview';$('view-models').prepend(host);}
- const p=pref();
- host.replaceChildren();const heading=node('div',null,'usage-heading');heading.append(node('h2',labels[0]),node('span',labels[1],'usage-badge'));host.append(heading,node('p',model()?.name||'—','usage-model'));
- if(data.usage?.status==='unavailable'){
-  const message=locale==='en'?'Usage temporarily unavailable. The original usage file is preserved. Model settings and connection features remain available.':locale==='zh-CN'?'用量暂不可用。原始用量文件已保留，模型设置与连接功能仍可使用。':'用量暫不可用。原始用量檔已保留，模型設定與連線功能仍可使用。';
-  const warning=node('p',message,'usage-note');warning.setAttribute('role','status');host.append(warning);return;
- }
- const groups=(data.usage?.groups||[]).filter(g=>g.model===selected);
+ const words=usageWords();let host=$('usagePreview');if(!host){host=node('section',null,'card usage-card');host.id='usagePreview';$('view-models').prepend(host);}
  const current=hostConversation(),embedded=!!window.sidecar||location.protocol==='plugin:';
- const autoScope=followConversation&&(embedded||!!current);
- // A response for the previous tab must never become the current tab's totals.
- const scope=data.activeScope?.conversationId===current?data.activeScope:null;
- if(autoScope){usageProject=scope?.projectId||'all';usageConversation=scope?.rootConversationId||current||'unavailable';}
- const followLabel=locale==='en'?'Follow current conversation':locale==='zh-CN'?'跟随当前对话':'跟隨目前對話';
- const follow=node('label',null,'usage-plan'),check=node('input');check.type='checkbox';check.checked=followConversation;check.setAttribute('aria-label',followLabel);check.onchange=()=>{followConversation=check.checked;usageProject='all';usageConversation='all';renderUsage();};follow.append(check,node('span',followLabel));if(embedded||current)host.append(follow);
- if(autoScope)host.append(node('p',current?(scope?.title||current):(locale==='en'?'Current conversation unavailable. Select a conversation manually.':locale==='zh-CN'?'尚未取得当前对话，请手动选择。':'尚未取得目前對話，請手動選擇。'),'usage-caption'));
- const words=locale==='en'?['All projects','Unclassified','All conversations','Project','Conversation','Cumulative recorded usage; imported history may be incomplete.']:locale==='zh-CN'?['所有项目','未分类','所有对话','项目','对话','累计已记录用量；导入的旧历史可能不完整。']:['所有專案','未分類','所有對話','專案','對話','累積已記錄用量；匯入的舊歷史可能不完整。'];
- function picker(label,entries,value,change){const wrap=node('label',null,'usage-plan'),sel=node('select');sel.setAttribute('aria-label',label);for(const [id,name]of entries){const option=node('option',name);option.value=id;sel.append(option);}sel.value=value;sel.onchange=()=>{followConversation=false;change(sel.value);renderUsage();};wrap.append(node('span',label),sel);host.append(wrap);}
- const projects=[...new Set(groups.map(g=>g.projectId||'unknown'))];if(autoScope&&usageProject!=='all'&&!projects.includes(usageProject))projects.push(usageProject);if(!autoScope&&usageProject!=='all'&&!projects.includes(usageProject))usageProject='all';
- picker(words[3],[['all',words[0]],...projects.map(id=>[id,id==='unknown'?words[1]:((groups.find(g=>g.projectId===id)?.projectName||words[3])+' · '+id.slice(0,8))])],usageProject,v=>{usageProject=v;usageConversation='all';});
- const available=groups.filter(g=>usageProject==='all'||(g.projectId||'unknown')===usageProject);const conversations=[...new Map(available.map(g=>[g.conversationId||'unknown',g.title||g.conversationId||words[1]])).entries()];
- if(autoScope&&!conversations.some(([id])=>id===usageConversation))conversations.push([usageConversation,scope?.title||current||(locale==='en'?'Unavailable':locale==='zh-CN'?'未识别':'未辨識')]);if(!autoScope&&usageConversation!=='all'&&!conversations.some(([id])=>id===usageConversation))usageConversation='all';
- picker(words[4],[['all',words[2]],...conversations],usageConversation,v=>usageConversation=v);
- const r=usagePreview(data.history||[],{model:selected,effort:p.effort||'default',tier:p.tier||'default',planned:plannedRequests,projectId:usageProject,conversationId:usageConversation});
- const scoped=available.filter(g=>usageConversation==='all'||(g.conversationId||'unknown')===usageConversation);
- if(data.usage)for(const k of ['inputTokens','outputTokens','requests','measured','unknown'])r[k]=scoped.reduce((n,g)=>n+(g[k]||0),0);
- const outsidePending=groups.filter(g=>g.scopeStatus==='pending'&&!scoped.includes(g)).reduce((n,g)=>n+(g.requests||0),0);
- if(outsidePending)host.append(node('p',locale==='en'?outsidePending+' other requests for this model are pending attribution and are not included in this conversation.':locale==='zh-CN'?'此模型另有 '+outsidePending+' 笔请求待归属，尚未计入此对话。':'此模型另有 '+outsidePending+' 筆請求待歸屬，尚未計入此對話。','usage-note'));
- const pending=scoped.filter(g=>g.scopeStatus==='pending').reduce((n,g)=>n+(g.requests||0),0);
- if(pending){r.forecast=null;r.sampleCount=0;host.append(node('p',locale==='en'?pending+' requests pending attribution. These totals are provisional; forecasts are paused until the parent conversation is known.':locale==='zh-CN'?pending+' 笔请求待归属。目前数值为暂存用量；确认父对话前暂停预估。':pending+' 筆請求待歸屬。目前數值為暫存用量；確認父對話前暫停預估。','usage-note'));}
- host.append(node('p',words[5],'usage-caption'));
- const stats=node('div',null,'stats');for(const [label,value]of [[labels[2],r.inputTokens],[labels[3],r.outputTokens]]){const cell=node('div');cell.append(node('span',label),node('strong',number(value)),node('small','tokens'));stats.append(cell);}host.append(stats);
- const row=node('label',null,'usage-plan');row.append(node('span',labels[4]));const select=node('select');select.setAttribute('aria-label',labels[4]);for(const n of [1,5,10,20]){const o=node('option',n+' '+labels[5]);o.value=String(n);select.append(o);}select.value=String(plannedRequests);select.onchange=()=>{plannedRequests=Number(select.value);renderUsage();};row.append(select);host.append(row);
- host.append(node('strong',r.forecast?number(r.forecast.low)+' – '+number(r.forecast.high)+' '+labels[6]:labels[7],'usage-forecast'),node('p',r.sampleCount+' '+labels[12]+' · '+r.requests+' '+labels[15]+' · '+r.unknown+' '+labels[13],'usage-caption'),node('p',labels[11],'usage-caption'),node('p',labels[9],'usage-note'));
- if(p.tier==='priority')host.append(node('p',labels[14],'usage-note'));
- const link=node('a',labels[8],'secondary-button');link.href='https://chatgpt.com/settings/usage';link.target='_blank';link.rel='noopener noreferrer';host.append(link);
+ const view=usageView==='auto'?(embedded||current?'current':'all'):usageView;
+ const matchingScope=data.activeScope?.conversationId===current?data.activeScope:null;
+ const currentRoot=matchingScope?.rootConversationId||current;
+ const conversation=view==='current'?currentRoot:view==='conversation'?usageSnapshot:null;
+ const groups=Array.isArray(data.usage?.groups)?data.usage.groups:[];
+ const isLegacy=g=>!g.conversationId&&g.scopeStatus!=='pending';
+ const legacy=groups.filter(isLegacy);
+ const sum=(items,key)=>items.reduce((n,g)=>n+(Number.isFinite(g[key])&&g[key]>=0?g[key]:0),0);
+ const scoped=view==='all'?groups:view==='legacy'?legacy:conversation?groups.filter(g=>g.conversationId===conversation):[];
+ const names=new Map();for(const g of groups){if(!g.conversationId)continue;const previous=names.get(g.conversationId);const readable=usageLabel(g.title,'');if(!previous||readable)names.set(g.conversationId,readable||previous||'');}
+ const conversationName=id=>usageLabel(names.get(id),words.unnamed+' '+(Array.from(names.keys()).indexOf(id)+1));
+ const title=view==='current'?usageLabel(matchingScope?.title,names.get(conversation)||words.current):view==='conversation'?conversationName(conversation):view==='legacy'?words.legacy:words.all;
+ const setView=(next,id=null)=>{usageView=next;usageSnapshot=id;renderUsage();};
+ const previewWasOpen=!!host.querySelector('#usage-forecast')?.open;
+ host.replaceChildren();const heading=node('div',null,'usage-heading');heading.append(node('h2',words.title),node('span',words.plan,'usage-badge'));host.append(heading);
+ const tabs=node('nav',null,'usage-tabs');tabs.setAttribute('aria-label',words.title);
+ for(const [key,label]of [['current',words.current],['all',words.all],['legacy',words.legacy]]){const button=node('button',label,'usage-view'+(view===key?' active':''));button.id='usage-view-'+key;button.type='button';button.setAttribute('aria-pressed',String(view===key));button.onclick=()=>setView(key);tabs.append(button);}host.append(tabs);
+ const scopeHeader=node('div',null,'usage-scope-header'),scopeTitle=node('h3',title);scopeTitle.id='usage-title';scopeHeader.append(scopeTitle);
+ if(view==='current')scopeHeader.append(node('span',words.current,'usage-live-label'));
+ const projectName=usageLabel((view==='current'?matchingScope?.projectName:null)||scoped.find(g=>g.projectName)?.projectName,'');if(projectName&&(view==='current'||view==='conversation'))scopeHeader.append(node('p',projectName,'usage-project-name'));
+ if(view==='conversation'){const back=node('button',words.back,'subtle-button');back.id='usage-back';back.onclick=()=>setView('all');scopeHeader.append(back);}host.append(scopeHeader);
+ if(data.usage?.status==='unavailable'){const warning=node('p',words.unavailable,'usage-note');warning.setAttribute('role','status');host.append(warning);return;}
+ if(view==='current'&&!current){const warning=node('p',words.noContext,'usage-note');warning.id='usage-no-context';host.append(warning);}
+ const legacyRequests=sum(legacy,'requests');
+ if((view==='current'||view==='conversation')&&legacyRequests){const note=node('div',null,'usage-legacy-notice');note.append(node('p',number(legacyRequests)+' '+words.legacyHidden));const button=node('button',words.viewLegacy,'subtle-button');button.id='usage-view-old-records';button.onclick=()=>setView('legacy');note.append(button);host.append(note);}
+ host.append(node('p',view==='legacy'?words.legacyNote:view==='all'?words.totalNote:words.cumulative,'usage-caption'));
+ const stats=node('div',null,'stats usage-stats');for(const [key,label]of [['inputTokens',words.input],['outputTokens',words.output],['requests',words.requests]]){const cell=node('div');cell.dataset.metric=key;cell.append(node('span',label),node('strong',number(sum(scoped,key))),node('small',key==='requests'?words.requests:'tokens'));stats.append(cell);}host.append(stats);
+ if(!sum(scoped,'requests'))host.append(node('p',view==='legacy'?words.noLegacy:words.empty,'usage-empty'));
+ const pending=sum(scoped.filter(g=>g.scopeStatus==='pending'),'requests'),outsidePending=sum(groups.filter(g=>g.scopeStatus==='pending'&&!scoped.includes(g)),'requests');
+ if(pending)host.append(node('p',number(pending)+' '+words.pending,'usage-note'));
+ if(outsidePending&&(view==='current'||view==='conversation'))host.append(node('p',number(outsidePending)+' '+words.pendingOther,'usage-note'));
+ const modelGroups=new Map();for(const g of scoped){const aggregate=modelGroups.get(g.model)||[];aggregate.push(g);modelGroups.set(g.model,aggregate);}
+ const modelName=id=>usageLabel(data.models.find(m=>m.id===id)?.name,id==='unknown'?(locale==='en'?'Unknown model':locale==='zh-CN'?'未知模型':'未知模型'):id);
+ const breakdown=node('section',null,'usage-breakdown');breakdown.append(node('h4',words.breakdown+' · '+number(modelGroups.size)));
+ const tableWrap=node('div',null,'usage-table-wrap'),table=node('table',null,'usage-model-table');table.id='usage-model-breakdown';
+ const head=node('thead'),header=node('tr');for(const text of [words.models,words.input,words.output,words.requests]){const cell=node('th',text);cell.scope='col';header.append(cell);}head.append(header);table.append(head);
+ const body=node('tbody');for(const [id,rows]of modelGroups){const row=node('tr');row.dataset.model=id;row.append(node('th',modelName(id)));for(const key of ['inputTokens','outputTokens','requests'])row.append(node('td',number(sum(rows,key))));body.append(row);}table.append(body);tableWrap.append(table);breakdown.append(tableWrap);host.append(breakdown);
+ const subsets=node('p',words.cache+': '+number(sum(scoped,'cachedInputTokens'))+' · '+words.reasoning+': '+number(sum(scoped,'reasoningTokens'))+' · '+number(sum(scoped,'unknown'))+' '+words.unknown,'usage-caption');host.append(subsets,node('p',words.subset,'usage-caption'));
+ if(view==='all'){
+  const archive=node('section');archive.id='usage-conversations';archive.append(node('h4',words.history));const grid=node('div',null,'usage-conversation-grid');
+  for(const id of names.keys()){const rows=groups.filter(g=>g.conversationId===id),button=node('button',null,'usage-conversation-card');button.type='button';button.dataset.conversation=id;button.append(node('strong',conversationName(id)),node('span',number(sum(rows,'requests'))+' '+words.requests),node('small',number(sum(rows,'inputTokens'))+' / '+number(sum(rows,'outputTokens'))+' tokens'),node('span',words.open,'usage-open'));button.onclick=()=>setView('conversation',id);grid.append(button);}archive.append(grid);if(!names.size)archive.append(node('p',words.noConversations,'usage-empty'));host.append(archive);
+ }
+ const recentSection=node('section',null,'usage-recent');recentSection.append(node('h4',words.recent),node('p',words.recentNote,'usage-caption'));const list=node('ol');list.id='usage-recent';
+ const requestScope=row=>row.rootConversationId||row.conversationId;
+ const recent=(data.history||[]).filter(row=>view==='all'?true:view==='legacy'?!requestScope(row):!!conversation&&requestScope(row)===conversation);
+ // All usage includes all available diagnostics; the other views remain isolated.
+ const shown=recent.slice(-8).reverse();
+ for(const row of shown){const item=node('li'),time=new Date(row.at),date=Number.isFinite(time.getTime())?new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(time):words.timeUnknown;
+ const counts=(Number.isFinite(row.inputTokens)?number(row.inputTokens):'—')+' / '+(Number.isFinite(row.outputTokens)?number(row.outputTokens):'—')+' tokens';
+ item.append(node('strong',modelName(row.model)),node('span',date),node('span',counts),node('small',row.completed?words.complete:words.failed));list.append(item);}recentSection.append(list);if(!shown.length)recentSection.append(node('p',words.noRecent,'usage-empty'));host.append(recentSection);
+ const preview=node('details',null,'usage-preview-details');preview.id='usage-forecast';preview.open=previewWasOpen;preview.append(node('summary',words.forecast),node('p',model()?.name||'—','usage-model'));
+ const p=pref(),forecastScope=view==='all'?'all':view==='legacy'?'unknown':conversation||'unavailable';
+ const estimate=usagePreview(data.history||[],{model:selected,effort:p.effort||'default',tier:p.tier||'default',planned:plannedRequests,conversationId:forecastScope});
+ if(pending){estimate.forecast=null;estimate.sampleCount=0;}
+ const planned=node('label',null,'usage-plan'),select=node('select');select.setAttribute('aria-label',words.planned);for(const n of [1,5,10,20]){const option=node('option',number(n));option.value=String(n);select.append(option);}select.value=String(plannedRequests);select.onchange=()=>{plannedRequests=Number(select.value);renderUsage();};planned.append(node('span',words.planned),select);preview.append(planned,node('strong',estimate.forecast?number(estimate.forecast.low)+' – '+number(estimate.forecast.high)+' tokens':words.notEnough,'usage-forecast'),node('p',number(estimate.sampleCount)+' '+words.samples,'usage-caption'),node('p',words.estimateNote,'usage-caption'));host.append(preview);
+ host.append(node('p',words.disclaimer,'usage-note'));const link=node('a',words.manage,'secondary-button');link.href='https://chatgpt.com/settings/usage';link.target='_blank';link.rel='noopener noreferrer';host.append(link);
 }
 window.addEventListener('message',event=>{
  if(event.source!==window.parent||event.data?.type!=='lmugpt:context'||window.parent===window)return;

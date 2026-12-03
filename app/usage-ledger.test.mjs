@@ -51,3 +51,15 @@ test('missing, cyclic and malformed ancestry remains pending instead of inventin
  for(const id of [a,p]){const scope=resolveScope(id,null,file);assert.equal(scope.rootConversationId,null);assert.equal(scope.scopeStatus,'pending');}
  db.prepare('UPDATE conversation_summaries SET parent_conversation_id=? WHERE conversation_id=?').run('invalid',a);assert.equal(resolveScope(a,null,file).scopeStatus,'pending');assert.equal(resolveScope(null,null,file).scopeStatus,'unclassified');db.close();
 }));
+
+
+test('late native titles refresh existing conversation labels without changing usage or ledger bytes',()=>fixture(dir=>{
+ const dbfile=path.join(dir,'native.db'),file=path.join(dir,'ledger.json'),db=new DatabaseSync(dbfile);
+ db.exec('CREATE TABLE conversation_summaries(conversation_id TEXT PRIMARY KEY,title TEXT,project_id TEXT,parent_conversation_id TEXT,workspace_uris TEXT)');
+ db.prepare('INSERT INTO conversation_summaries VALUES (?,?,?,?,?)').run(a,'',p,'','["file:///e:/Readable%20project"]');
+ const resolve=(id,project)=>resolveScope(id,project,dbfile),ledger=usageLedger(file,[],{resolve});ledger.add({id:'one',model:'gpt-test',conversationId:a,inputTokens:42,outputTokens:7});
+ assert.equal(ledger.list().groups[0].title,'');const before=fs.readFileSync(file,'utf8');
+ db.prepare('UPDATE conversation_summaries SET title=? WHERE conversation_id=?').run('Conversation renamed later',a);
+ const group=ledger.list().groups[0];assert.equal(group.title,'Conversation renamed later');assert.equal(group.projectName,'Readable project');assert.equal(group.conversationId,a);assert.equal(group.inputTokens,42);assert.equal(group.outputTokens,7);assert.equal(group.requests,1);assert.equal(fs.readFileSync(file,'utf8'),before);
+ db.prepare('UPDATE conversation_summaries SET title=? WHERE conversation_id=?').run('Second title',a);assert.equal(ledger.list().groups[0].title,'Second title');assert.equal(fs.readFileSync(file,'utf8'),before);db.close();
+}));

@@ -1,8 +1,8 @@
-import {usageLedger,resolveScope} from './usage-ledger.mjs';
+import {usageLedger,resolveScope,identity} from './usage-ledger.mjs';
 import {toolChain} from './advanced-test.mjs';
 import {attemptStore,authPublic,recoverAuthorization} from './auth-flow.mjs';
 import {randomUUID} from 'node:crypto';
-import {routing,historyStore,streamHeaders,heartbeat} from './diagnostics.mjs';
+import {routing,historyStore,safeRecord,streamHeaders,heartbeat} from './diagnostics.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +13,7 @@ import {host,stateDir,signedIn,begin,finish,accessToken} from './auth.mjs';
 import {translate,sse,mapper,chatUsage} from './protocol.mjs';
 import {capabilities,applyPreference,preferenceStore} from './settings.mjs';
 import {message,resolveLocale,localizeErrorInfo,validationMessageKey} from './locales.mjs';
-const version='0.6.7',root=path.dirname(fileURLToPath(import.meta.url));
+const version='0.6.8',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
@@ -77,7 +77,24 @@ async function inference(body,signal,trace){
   return {response:r,effort:payload.reasoning?.effort||'default',tier:payload.service_tier||'default'};
 }
 async function read(req){const chunks=[];let size=0;for await(const b of req){size+=b.length;if(size>16*1024*1024)throw new Error('請求過大');chunks.push(b);}return Buffer.concat(chunks).toString('utf8');}
-function state(locale='zh-TW',conversationId){return {activeScope:resolveScope(conversationId),version,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests,history:history.list(),usage:ledger.list(),routes:readRoutes()};}
+export function attributedHistory(rows,{resolve=resolveScope}={}){
+ // Refresh display attribution when Swarm parent metadata arrives late. Keep the
+ // bounded diagnostic file and export unchanged; never copy titles or content.
+ const scopes=new Map();
+ return rows.map(value=>{
+  const row=safeRecord(value),source=identity(row.conversationId)||identity(row.rootConversationId);
+  if(!source)return row;
+  const project=identity(row.projectId),key=source+'|'+(project||'');
+  if(!scopes.has(key)){
+   let scope;try{scope=resolve(source,project);}catch{}
+   scopes.set(key,scope?.scopeStatus==='resolved'&&identity(scope.rootConversationId)?{rootConversationId:identity(scope.rootConversationId),projectId:identity(scope.projectId)}:null);
+  }
+  const scope=scopes.get(key);
+  if(scope){row.rootConversationId=scope.rootConversationId;row.projectId=scope.projectId||project;}
+  return row;
+ });
+}
+function state(locale='zh-TW',conversationId){return {activeScope:resolveScope(conversationId),version,locale,signedIn:signedIn(),models:models.map(m=>capabilities(m,locale)),preferences:prefs.data,lastRequest:lastRequest?.error?{...lastRequest,...localizeErrorInfo(lastRequest,locale)}:lastRequest,activeRequests,history:attributedHistory(history.list()),usage:ledger.list(),routes:readRoutes()};}
 function readRoutes(){try{return Object.fromEntries(JSON.parse(fs.readFileSync(path.join(os.homedir(),'.gemini','antigravity','custom_models.json'),'utf8')).models.filter(m=>m.name.startsWith('models/chatgpt-plan-')).map(m=>[m.externalModelName,{timeout:180000,idleTimeout:30000,maxRetries:0,fallbackModels:[],...routing(m)}]));}catch{return {};}}
 function sync(locale='zh-TW'){
   const enabled=models.filter(m=>prefs.data.models[m.slug]?.enabled!==false);if(!models.length)throw new Error('請先讀取帳號模型');

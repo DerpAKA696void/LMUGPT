@@ -5,7 +5,7 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 **Windows x64 · tested with Antigravity 2.37.0 · experimental independent integration.**
 
-**macOS preview (0.7.0-beta.3):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-arm64-0.7.0-beta.3.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-x64-0.7.0-beta.3.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.3/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable is 0.6.7.
+**macOS preview (0.7.0-beta.3):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-arm64-0.7.0-beta.3.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-x64-0.7.0-beta.3.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.3/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable is 0.6.8.
 
 ## Account eligibility
 
@@ -15,7 +15,7 @@ ChatGPT plan usage currently requires an **eligible ChatGPT Plus or Pro account*
 
 ## Download and install
 
-Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.7/LMUGPT-Setup-0.6.7.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.8/LMUGPT-Setup-0.6.8.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
@@ -23,7 +23,7 @@ The repository root is an Antigravity plugin. A plugin-only installation require
 
 ## Uninstall / 解除安裝 (0.6.1)
 
-Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.7.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.7/LMUGPT-Uninstall-0.6.7.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
+Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.8.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.8/LMUGPT-Uninstall-0.6.8.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
 
 The uninstaller removes LMUGPT's runtime, panel, Start menu shortcut and `models/chatgpt-plan-*` model entries. Local sign-in, settings and diagnostics are **retained by default** for reinstallation. Check the explicit data-deletion option to delete them permanently. This removes local credentials; it does not revoke account authorization on OpenAI's servers.
 
@@ -121,7 +121,7 @@ Optional advanced tests run a fixed echo tool chain with streaming, tool results
 
 ## Usage preview
 
-The panel shows the selected model's recorded input/output tokens within the latest 200 LMUGPT attempts, plus the number of attempts with missing usage. Cached input and reasoning output are subsets, not added twice. A preview for 1/5/10/20 future requests uses the observed min/max token range from the latest 20 successful samples with matching model, requested effort and requested tier, requiring at least 3 samples. This is a historical workload estimate, not a forecast guarantee, a billing amount, or remaining ChatGPT allowance. Longer context and tool loops can exceed the range. No price or quota conversion is invented.
+The panel defaults to the current Antigravity conversation and shows cumulative recorded input/output tokens and request counts across every model used in that conversation. A per-model table and the latest available requests explain the totals. All usage and unclassified historical records have separate views. The cumulative ledger is independent of the latest 200 diagnostic attempts; missing provider usage is counted separately. Cached input and reasoning output are subsets, not added twice. A preview for 1/5/10/20 future requests uses the observed min/max token range from the latest 20 successful samples with matching model, requested effort and requested tier, requiring at least 3 samples. This is a historical workload estimate, not a forecast guarantee, a billing amount, or remaining ChatGPT allowance. Longer context and tool loops can exceed the range. No price or quota conversion is invented.
 
 The panel links to [ChatGPT usage settings](https://chatgpt.com/settings/usage), following [OpenAI usage UI guidance](https://developers.openai.com/siwc/ui-ux-guidelines). Usage in other apps is not included in the local history. No additional live inference is needed to calculate the preview.
 
@@ -141,3 +141,12 @@ The embedded usage panel now defaults to **Follow current conversation**. It rea
 The same release isolates usage storage faults: invalid or incomplete ledgers are preserved, accounting shows unavailable, and settings, diagnostics and inference remain usable. Stored settings unsupported by a refreshed model catalog show a repair prompt; defaults are only saved after the user explicitly chooses and saves them.
 
 Swarm requests with incomplete parent ancestry remain pending. Polling reconciles them when parent metadata arrives, persists the merge and deduplicates request IDs across restarts. Version 1 ledgers are migrated and known child/root splits repaired. Historical records without any conversation identity cannot be reconstructed. If a metadata row incorrectly declares no parent, the bridge cannot infer a future parent relationship. Forecast samples use rolling diagnostics and can omit older pending samples after reconciliation; cumulative ledger totals remain separate.
+
+
+### 0.6.8 — Dedicated conversation dashboards
+
+The embedded panel follows the active conversation by default. Each conversation has its own total input/output tokens, request count, per-model breakdown and recent requests. Changing the model used for future requests does not change those conversation totals. Resolved Swarm child requests count under the parent conversation; pending attribution remains explicit. When parent metadata arrives late, recent requests and preview samples refresh their attribution without rewriting diagnostic files.
+
+The old UUID selectors are replaced with **Current conversation**, **All usage** and **Unclassified history** views. Conversation names refresh when Antigravity metadata becomes available or changes. Untitled conversations use readable fallback labels; prompt content is never used as a substitute title. All usage includes an archive of individual conversation dashboards. Older requests without a conversation identity are preserved separately and cannot be retroactively assigned.
+
+Dashboard regression tests cover model switching, conversation isolation, parent/child aggregation, refreshed totals, untitled conversations, historical records, missing context, unavailable accounting and all three interface languages.
