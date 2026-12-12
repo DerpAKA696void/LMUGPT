@@ -41,6 +41,7 @@ const messages = {
   staleTier: ['這個模型不支援所選的速度；請重新選擇或使用標準服務並儲存設定', 'The saved speed is no longer supported. Choose a supported value or standard service, then save.', '这个模型不支持所选的速度；请重新选择或使用标准服务并保存设置'],
   unsupportedLanguage: ['不支援所選的介面語言', 'The selected interface language is not supported.', '不支持所选的界面语言'],
   streamIncomplete: ['串流未完成，請勿將此回覆視為成功', 'The response stream did not finish. This response is incomplete.', '流式响应未完成，请勿将此回复视为成功'],
+  emptyRetryPaused: ['連續兩次空回覆，已暫停相同請求。請於一分鐘後重試或修改訊息。','Two empty responses. Retry in one minute or change the message.','连续两次空回复，已暂停相同请求。请于一分钟后重试或修改消息。'],
   emptyResponse: ['服務回傳空回覆，未視為成功。','The service returned no usable output.','服务返回空回复，未视为成功。'],
   timeout: ['請求逾時。請降低思考強度或稍後重試。', 'The request timed out. Lower the reasoning effort or try again later.', '请求超时。请降低思考强度或稍后重试。'],
   cancelled: ['請求已取消或連線中斷。', 'The request was cancelled or the connection was interrupted.', '请求已取消或连接中断。'],
@@ -70,7 +71,7 @@ const validationKeys = ['reloadModels', 'requestTooLarge', 'loadModels', 'invali
 export function validationMessageKey(text) {
   return validationKeys.find(key => messages[key].includes(text));
 }
-const errorKeys = {EMPTY_RESPONSE:'emptyResponse',UPSTREAM_FAILED:'upstreamFailed',TIMEOUT:'timeout', CANCELLED:'cancelled', SIGN_IN_REQUIRED:'signInRequired', AUTHORIZATION_REQUIRED:'authorizationRequired', AUTHORIZATION_FAILED:'authorizationFailed', INCOMPLETE_RESPONSE:'incompleteResponse', INVALID_FORMAT:'invalidFormat', REQUEST_FAILED:'requestFailed'};
+const errorKeys = {EMPTY_RETRY_PAUSED:'emptyRetryPaused',EMPTY_RESPONSE:'emptyResponse',UPSTREAM_FAILED:'upstreamFailed',TIMEOUT:'timeout', CANCELLED:'cancelled', SIGN_IN_REQUIRED:'signInRequired', AUTHORIZATION_REQUIRED:'authorizationRequired', AUTHORIZATION_FAILED:'authorizationFailed', INCOMPLETE_RESPONSE:'incompleteResponse', INVALID_FORMAT:'invalidFormat', REQUEST_FAILED:'requestFailed'};
 
 // Only known messages and a three-digit HTTP status may cross into the panel.
 // Persisted metrics retain their original values; language changes affect views.

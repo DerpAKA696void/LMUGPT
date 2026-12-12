@@ -2,7 +2,7 @@ import {usageLedger,resolveScope,identity} from './usage-ledger.mjs';
 import {toolChain} from './advanced-test.mjs';
 import {attemptStore,authPublic,recoverAuthorization} from './auth-flow.mjs';
 import {randomUUID} from 'node:crypto';
-import {routing,historyStore,safeRecord,streamHeaders,heartbeat} from './diagnostics.mjs';
+import {emptyGuard,routing,historyStore,safeRecord,streamHeaders,heartbeat} from './diagnostics.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,11 +13,11 @@ import {host,stateDir,signedIn,begin,finish,accessToken} from './auth.mjs';
 import {translate,sse,mapper,chatUsage} from './protocol.mjs';
 import {capabilities,applyPreference,preferenceStore} from './settings.mjs';
 import {message,resolveLocale,localizeErrorInfo,validationMessageKey} from './locales.mjs';
-const version='0.6.9',root=path.dirname(fileURLToPath(import.meta.url));
+const version='0.6.10',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
-const pending=attemptStore();
+const pending=attemptStore(),emptyRetries=emptyGuard();
 let catalogRequest,models=readCache(catalogFile,[]),lastRequest=readCache(metricsFile,null),activeRequests=0;
 if(!Array.isArray(models))models=[];
 models=models.filter(m=>m&&typeof m.slug==='string'&&m.slug.startsWith('gpt-'));
@@ -70,7 +70,7 @@ export function responseMetrics(response){
 }
 async function inference(body,signal,trace){
   if(!models.length)await catalog();const model=models.find(m=>m.slug===body.model);if(!model)throw new Error('請先重新讀取帳號模型');
-  const effective=applyPreference(body,prefs.data.models[body.model],model);const payload=translate(effective);
+  const effective=applyPreference(body,prefs.data.models[body.model],model);const payload=translate(effective,trace);
   const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+await accessToken(),'Content-Type':'application/json'},body:JSON.stringify(payload),signal});
   trace.upstreamStatus=r.status;trace.upstreamHeadersMs=Date.now()-trace.start;
   if(!r.ok)throw await upstreamRejection(r);
@@ -109,6 +109,12 @@ function sync(locale='zh-TW'){
 }
 export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null,scope={},infer=inference,totalMs=180000,heartbeatMs=10000}={}){
   const id=randomUUID(),trace={start:Date.now(),upstreamStatus:null,upstreamHeadersMs:null};res.setHeader('X-Request-ID',id);
+  const key=probe?null:emptyRetries.key(scope,body,prefs.data.models[body?.model]);
+  if(emptyRetries.blocked(key)){
+    const info=localizeErrorInfo({errorCode:'EMPTY_RETRY_PAUSED'},locale);
+    record({...scope,id,parentId,model:body.model,completed:false,outcome:'suppressed',httpStatus:422,upstreamStatus:null,inputTokens:0,outputTokens:0,durationMs:Date.now()-trace.start,at:new Date().toISOString(),...info});
+    throw Object.assign(new Error(info.error),{httpStatus:422,publicInfo:{...info,requestId:id}});
+  }
   let cancelSource=null,stopHeartbeat=()=>{};const ctrl=new AbortController();let timedOut=false;const closed=()=>{if(!res.writableEnded){cancelSource='downstream';ctrl.abort();}};res.on('close',closed);const timer=setTimeout(()=>{timedOut=true;cancelSource='total_timeout';ctrl.abort();},totalMs);const start=trace.start;let firstSse=null,firstToken=null,metrics=responseMetrics(null),effective;
   activeRequests++;
   try{
@@ -124,10 +130,12 @@ export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null
       else{text+=d.content||'';for(const t of d.tool_calls||[]){calls[t.index]??={id:t.id,type:'function',function:{name:t.function.name,arguments:''}};calls[t.index].function.arguments+=t.function.arguments||'';}}
     }
     if(!map.completed){const error=new Error('Inference did not complete');error.code='INCOMPLETE_RESPONSE';error.reason='stream_closed';throw error;}
-    record({...scope,id,parentId,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:finishReason,cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
+    emptyRetries.finish(key,false);
+    record({...scope,id,parentId,skillReadStreak:trace.skillReadStreak,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:finishReason,cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
     if(probe)return {message:message(text.trim()==='BRIDGE_OK'?'testPassed':'testDifferent',locale)};
     if(body.stream)res.end('data: [DONE]\n\n');else json(res,{id:'chatcmpl-bridge',object:'chat.completion',model:body.model,choices:[{index:0,message:{role:'assistant',content:text,...(calls.length?{tool_calls:calls}:{})},finish_reason:finishReason}],usage});
   }catch(error){
+    emptyRetries.finish(key,error.code==='EMPTY_RESPONSE'&&!ctrl.signal.aborted);
     const info=requestErrorInfo(error,{timedOut,cancelled:ctrl.signal.aborted});
     const rejectedStatus=trace.upstreamStatus??info.upstreamStatus;
     const httpStatus=timedOut?504:cancelSource?499:[401,403,429,503].includes(rejectedStatus)?rejectedStatus:502;

@@ -1,5 +1,25 @@
 // Chat Completions -> Responses, with Antigravity retaining tool execution.
-export function translate(body) {
+// Count only consecutive assistant batches reading the built-in Swarm guides.
+// Leave user content, tool results and tool-call pairing intact.
+export function skillReadStreak(messages){
+ let spawned=false, streak=0;
+ for(const m of messages){
+   if(m.role==='user'){streak=0;continue;}
+   if(m.role!=='assistant')continue;
+   const calls=m.tool_calls||[];
+   if(calls.some(c=>c.function.name==='swarm' && /"action"\s*:\s*"add"/.test(c.function.arguments)))spawned=true;
+   const reads=spawned && calls.length && calls.every(c=>{
+     if(c.function.name!=='read_file')return false;
+     try{
+       const path=JSON.parse(c.function.arguments)?.Path;
+       return typeof path==='string' && /(?:^|[\\/])builtin[\\/]skills[\\/](?:native_swarm|swarm_pane)[\\/]SKILL\.md$/i.test(path);
+     }catch{return false;}
+   });
+   streak=reads?streak+1:0;
+ }
+ return messages.at(-1)?.role==='tool'?streak:0;
+}
+export function translate(body,diagnostic={}) {
   if (!body.model || !Array.isArray(body.messages)) throw new Error('Invalid chat request');
   const input = [];
   for (const m of body.messages) {
@@ -17,6 +37,10 @@ export function translate(body) {
       input.push({role,content});
     }
     for(const t of m.tool_calls||[]) input.push({type:'function_call',call_id:t.id,name:t.function.name,arguments:t.function.arguments});
+  }
+  diagnostic.skillReadStreak=skillReadStreak(body.messages);
+  if(diagnostic.skillReadStreak>=3){
+    input.push({role:'developer',content:'Swarm efficiency hint: several consecutive reads of the built-in Swarm guides were observed. Reuse the existing guide text when sufficient. Check available board tools for progress or wait for worker updates rather than polling with file reads. Keep all required checks and user instructions.'});
   }
   const out={model:body.model,input,stream:true,store:false};
   if(body.tools?.length) out.tools=[{type:'namespace',name:'antigravity',description:'Tools executed locally by Antigravity',tools:body.tools.map(t=>({type:'function',name:t.function.name,description:t.function.description,parameters:t.function.parameters,strict:false}))}];
