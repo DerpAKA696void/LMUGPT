@@ -37,6 +37,7 @@ exports.getProxyMetrics = getProxyMetrics;
 exports.stopCustomRequests = stopCustomRequests;
 exports.buildFallbackChain = buildFallbackChain;
 exports.runCustomModelRequest = runCustomModelRequest;
+const images_1 = require("./translators/images");
 const http = __importStar(require("http"));
 const https = __importStar(require("https"));
 const crypto_1 = require("crypto");
@@ -52,7 +53,7 @@ const requestOptions_1 = require("./requestOptions");
 const shared_1 = require("./shared");
 const utils_1 = require("./translators/utils");
 const artifactMetadata_1 = require("./artifactMetadata");
-const images_1 = require("./translators/images");
+const images_2 = require("./translators/images");
 const modelUtils_1 = require("./modelUtils");
 const subagentRouting_1 = require("./subagentRouting");
 const subagentModels_1 = require("./subagentModels");
@@ -371,8 +372,8 @@ async function runCustomModelRequest(res, primary, originalBody, isStream, allMo
                         // user tool results, so the order here does not affect recovery.
                         const guardedBody = format === 'google'
                             ? prompted
-                            : (0, images_1.omitUnsupportedToolImages)(prompted, (0, modelUtils_1.detectModelCapabilities)(model).supportsImages);
-                        const body = (0, requestOptions_1.trimContext)(guardedBody, model.contextWindow, outputBudget);
+                            : (0, images_2.omitUnsupportedToolImages)(prompted, (0, modelUtils_1.detectModelCapabilities)(model).supportsImages);
+                        const body = (0, requestOptions_1.trimContext)(format === 'openai' ? (0, images_1.omitUnsupportedToolDocuments)(guardedBody) : guardedBody, model.contextWindow, outputBudget);
                         const effectiveModel = outputBudget ? { ...model, maxOutputTokens: outputBudget } : model;
                         payload = (0, requestOptions_1.applyRequestOptions)(registry.translateRequest(model.provider, body, externalName, format, stateKey), effectiveModel, format, isStream, compactionEffort);
                         const target = cloudCode || model.rawUrl

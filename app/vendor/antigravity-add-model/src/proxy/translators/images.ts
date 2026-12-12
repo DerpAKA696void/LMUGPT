@@ -180,3 +180,27 @@ export function getImageSource(part: GeminiImagePart): ImageSource | undefined {
   if (!data.length) throw new Error('Invalid image input: the local image file is empty.');
   return { type: 'base64', media_type: mediaType, data: data.toString('base64') };
 }
+
+/** Non-image tool attachments are not forwarded by the OpenAI translator.
+ * Remove their binary payload before budgeting, with an explicit model notice.
+ * User attachments, tool text and supported images remain untouched.
+ */
+export function omitUnsupportedToolDocuments<T extends { contents?: unknown[] }>(body: T): T {
+  return { ...body, contents: body.contents?.map(raw => {
+    const content = raw as {parts?: Record<string, unknown>[]};
+    return {...content, parts: content.parts?.map(part => {
+      const response = part.functionResponse as {parts?: Record<string, unknown>[]} | undefined;
+      if (!Array.isArray(response?.parts)) return part;
+      return {...part, functionResponse: {...response, parts: response.parts.map(nested => {
+        const copy = {...nested}; let omitted = false;
+        for (const field of ['inlineData','fileData'] as const) {
+          if (copy[field] && !isImageAttachment(field, copy[field] as Record<string, unknown>)) {
+            delete copy[field]; omitted = true;
+          }
+        }
+        if (omitted) copy.text = [copy.text, '[Binary document not delivered to the model. Extract and read bounded text, or render selected pages as images. Do not repeat a binary read_file call.]'].filter(Boolean).join('\n');
+        return copy;
+      })}};
+    })};
+  }) } as T;
+}

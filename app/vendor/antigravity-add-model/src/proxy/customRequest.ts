@@ -1,3 +1,4 @@
+import { omitUnsupportedToolDocuments } from './translators/images';
 import * as http from 'http';
 import * as https from 'https';
 import { createHash, randomUUID } from 'crypto';
@@ -361,7 +362,7 @@ export async function runCustomModelRequest(
               format === 'google'
                 ? prompted
                 : omitUnsupportedToolImages(prompted, detectModelCapabilities(model).supportsImages);
-            const body = trimContext(guardedBody, model.contextWindow, outputBudget);
+            const body = trimContext(format === 'openai' ? omitUnsupportedToolDocuments(guardedBody) : guardedBody, model.contextWindow, outputBudget);
             const effectiveModel = outputBudget ? { ...model, maxOutputTokens: outputBudget } : model;
             payload = applyRequestOptions(
               registry.translateRequest(model.provider, body, externalName, format, stateKey) as Record<

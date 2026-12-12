@@ -4,7 +4,8 @@ import {capabilities,modelGuide} from './settings.mjs';
 
 const models=[
  ['gpt-6.2-sol','Fast, go-to model for coding and everyday work.'],
- ['gpt-6.2-astra','Our most capable model for complex coding and professional work.'],
+ ['gpt-6.3-astra','Our most capable and intuitive model.'],
+ ['gpt-6.2-astra','Previous generation model for complex coding and professional work.'],
  ['gpt-6.1-terra','Efficient model that excels at visual understanding and computer use.'],
  ['gpt-6.1-sol','Previous generation model for coding and everyday work.'],
  ['gpt-6-astra','Previous generation model for complex coding and professional work.'],
@@ -15,7 +16,7 @@ const models=[
  ['gpt-5.6-luna','Legacy fast model for simpler tasks.']
 ].map(([slug,description])=>({slug,description}));
 
-test('all ten catalog descriptions have Chinese guidance and explicit source attribution',()=>{
+test('all supported catalog descriptions have Chinese guidance and explicit source attribution',()=>{
  for(const model of models){
   const c=capabilities(model);
   assert.notEqual(c.guide.summary,model.description,model.slug);

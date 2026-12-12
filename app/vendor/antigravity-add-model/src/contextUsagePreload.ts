@@ -76,7 +76,7 @@ window.addEventListener('DOMContentLoaded', () => {
     unknown: ['A GPT model authorized for your current ChatGPT account.', '使用目前 ChatGPT 帳號授權的 GPT 模型。', '使用当前 ChatGPT 账号授权的 GPT 模型。'],
     adviceUnknown: ['Start with a short, verifiable task; available capabilities depend on your account catalog.', '先用短小、可驗證的任務確認效果；可用能力以帳號模型清單為準。', '先用简短、可验证的任务确认效果；可用能力以账号模型列表为准。'],
     sol: ['A fast model for everyday coding and general work.', '快速的日常程式開發與一般工作模型。', '快速的日常编程与一般工作模型。'],
-    astra: ['Designed for complex coding and professional work.', '針對複雜程式開發與專業工作設計的模型。', '面向复杂编程与专业工作的模型。'],
+    astra: ['OpenAI describes this as its most capable and intuitive model.', 'OpenAI 定位為能力最強、使用最直覺的模型。', 'OpenAI 定位为能力最强、使用最直观的模型。'],
     terra: ['An efficient model for visual understanding and computer use.', '擅長視覺理解與電腦操作的高效率模型。', '擅长视觉理解与电脑操作的高效率模型。'],
     previousSol: ['A previous-generation model for coding and everyday work.', '前一代程式開發與一般工作模型。', '前一代编程与一般工作模型。'],
     previousAstra: ['A previous-generation model for complex coding and professional work.', '前一代複雜程式開發與專業工作模型。', '前一代复杂编程与专业工作模型。'],
@@ -125,7 +125,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!match) return { summary: t('unknown'), advice: t('adviceUnknown') };
     const slug = `gpt-${match[1]}-${match[2].toLowerCase()}`;
     const summaries: Record<string, string> = {
-      'gpt-6.2-sol': 'sol', 'gpt-6.2-astra': 'astra', 'gpt-6.1-terra': 'terra', 'gpt-6.1-sol': 'previousSol',
+      'gpt-6.2-sol': 'sol', 'gpt-6.3-astra': 'astra', 'gpt-6.2-astra': 'previousAstra', 'gpt-6.1-terra': 'terra', 'gpt-6.1-sol': 'previousSol',
       'gpt-6-astra': 'previousAstra', 'gpt-6-sol': 'legacySol', 'gpt-6-luna': 'luna', 'gpt-5.6-sol': 'legacySol',
       'gpt-5.6-terra': 'legacyTerra', 'gpt-5.6-luna': 'legacyLuna',
     };

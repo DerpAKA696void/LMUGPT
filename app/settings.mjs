@@ -44,7 +44,8 @@ export function preferenceStore(dir){
 // to a known model's positioning does not silently inherit an outdated claim.
 const positions={
  'gpt-6.2-sol':['Fast, go-to model for coding and everyday work.','快速、適合日常程式開發與一般工作的常用模型。','coding'],
- 'gpt-6.2-astra':['Our most capable model for complex coding and professional work.','主打複雜程式與專業工作；供應方定位為能力最強的模型。','complex'],
+ 'gpt-6.3-astra':['Our most capable and intuitive model.','OpenAI 定位為能力最強、使用最直覺的模型。','complex'],
+ 'gpt-6.2-astra':['Previous generation model for complex coding and professional work.','上一代模型，適合複雜程式開發與專業工作。','complex'],
  'gpt-6.1-terra':['Efficient model that excels at visual understanding and computer use.','注重效率，擅長視覺理解與電腦操作。','visual'],
  'gpt-6.1-sol':['Previous generation model for coding and everyday work.','上一代模型，適合程式開發與一般工作。','coding'],
  'gpt-6-astra':['Previous generation model for complex coding and professional work.','上一代模型，面向複雜程式與專業工作。','complex'],
@@ -63,7 +64,8 @@ const guidance={
 };
 const simplifiedSummaries={
  'gpt-6.2-sol':'快速、适合日常程序开发与一般工作的常用模型。',
- 'gpt-6.2-astra':'主打复杂编程与专业工作；供应方将其定位为能力最强的模型。',
+ 'gpt-6.3-astra':'OpenAI 定位为能力最强、使用最直观的模型。',
+ 'gpt-6.2-astra':'上一代模型，适合复杂编程与专业工作。',
  'gpt-6.1-terra':'注重效率，擅长视觉理解与电脑操作。',
  'gpt-6.1-sol':'上一代模型，适合程序开发与一般工作。',
  'gpt-6-astra':'上一代模型，面向复杂编程与专业工作。',

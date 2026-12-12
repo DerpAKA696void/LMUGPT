@@ -37,4 +37,11 @@ export declare function nestedFunctionResponseParts(part: {
 }): GeminiImagePart[];
 /** Never fetch remote URLs here; the selected provider resolves them. */
 export declare function getImageSource(part: GeminiImagePart): ImageSource | undefined;
+/** Non-image tool attachments are not forwarded by the OpenAI translator.
+ * Remove their binary payload before budgeting, with an explicit model notice.
+ * User attachments, tool text and supported images remain untouched.
+ */
+export declare function omitUnsupportedToolDocuments<T extends {
+    contents?: unknown[];
+}>(body: T): T;
 //# sourceMappingURL=images.d.ts.map

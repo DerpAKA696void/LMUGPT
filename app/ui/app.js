@@ -3,7 +3,7 @@ import {resolveLocale,translate,helpContent,createStaticTranslator} from './i18n
 const $=id=>document.getElementById(id),browserLanguages=()=>navigator.languages?.length?navigator.languages:[navigator.language||'en'];
 let language='auto',locale=resolveLocale('auto',browserLanguages());
 const t=(key,values)=>translate(locale,key,values),number=(n,options)=>new Intl.NumberFormat(locale,options).format(n);
-const effortKeys={none:'無',minimal:'最少',low:'低',medium:'中',high:'高',xhigh:'極高',max:'最高',ultra:'超高',default:'模型預設'};
+const effortKeys={none:'無',minimal:'最少',low:'低',medium:'中',high:'高',xhigh:'極高',max:'最高',ultra:'超高',persistent:'持續',default:'模型預設'};
 const effortLabel=value=>effortKeys[value]?t(effortKeys[value]):value||t('模型預設');
 let data={signedIn:false,models:[],preferences:{models:{},language:'auto'},activeRequests:0,lastRequest:null},selected='',busy='',online=false,initialized=false,epoch=0,pendingAuto=false,currentHelp='';
 const drafts=new Map(),translateStatic=createStaticTranslator(document);
