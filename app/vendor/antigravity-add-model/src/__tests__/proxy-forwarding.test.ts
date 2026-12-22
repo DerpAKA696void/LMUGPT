@@ -1,3 +1,4 @@
+import * as modelUtils from '../proxy/modelUtils';
 import * as googlePoolFailover from '../proxy/googlePoolFailover';
 import * as loopbackSecurity from '../proxy/loopbackSecurity';
 import * as subagentRoutingModule from '../proxy/subagentRouting';
@@ -81,7 +82,7 @@ async function fixture(
     electron: { app: { getAppPath: () => path.resolve('scratch/forwarding-fixture') } },
     'electron-log': log,
     './proxy/shared': { startCleanupInterval: vi.fn(), stopCleanupInterval: vi.fn(), recordOfficialQuota },
-    './proxy/modelUtils': {},
+    './proxy/modelUtils': modelUtils,
     './proxy/modelCatalog': modelCatalog,
     './modelIdentity': modelIdentity,
     './proxy/subagentRouting': subagentRoutingModule,
@@ -159,7 +160,7 @@ function post(url: string, body: string, chunked: boolean) {
         );
       },
     );
-    request.setTimeout(3000, () => request.destroy(new Error('Forwarding fixture timed out')));
+    request.setTimeout(6500, () => request.destroy(new Error('Forwarding fixture timed out')));
     request.on('error', reject);
     if (chunked) {
       request.write(body.slice(0, 3));
@@ -701,6 +702,41 @@ describe('buffered Google metadata forwarding', () => {
       'https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels',
     ]);
   });
+
+  const local = [{ name: 'models/lmugpt-test', displayName: 'Saved Astra', provider: 'openai',
+    apiUrl: 'http://127.0.0.1:57334/v1', externalModelName: 'gpt-test', enabled: true }];
+  it('keeps GPT available after a Google 504 without masking auth, quota or unrelated errors', async () => {
+    let status = 504;
+    const upstream = await serve((req, res) => { req.resume(); res.writeHead(status); res.end('{}'); });
+    const proxy = await fixture(upstream, false, undefined, undefined, local);
+    const send = (method: string) => post(proxy.url + '/v1internal:' + method, '{}', false);
+    for (const method of ['loadCodeAssist', 'listExperiments']) expect((await send(method)).status).toBe(200);
+    const catalog = await send('fetchAvailableModels');
+    expect(catalog.status).toBe(200);
+    const data = JSON.parse(catalog.body.toString());
+    expect(data.models[data.defaultAgentModelId].displayName).toBe('Saved Astra');
+    expect(data.agentModelSorts[0].displayName).toBe('Recommended');
+    expect(data.agentModelSorts[0].groups[0].modelIds).toContain(data.defaultAgentModelId);
+    expect((await send('retrieveUserQuotaSummary')).status).toBe(504);
+    const plain = await fixture(upstream);
+    expect((await post(plain.url + '/v1internal:loadCodeAssist', '{}', false)).status).toBe(504);
+    for (status of [401, 403, 429]) expect((await send('loadCodeAssist')).status).toBe(status);
+  });
+
+  it('bounds a stalled bootstrap and a catalog that keeps trickling bytes', async () => {
+    const upstream = await serve((req, res) => {
+      req.resume();
+      if (req.url?.includes('fetchAvailableModels')) {
+        const timer = setInterval(() => res.write(' '), 100);
+        res.on('close', () => clearInterval(timer));
+      }
+    });
+    const proxy = await fixture(upstream, false, undefined, undefined, local);
+    const [bootstrap, catalog] = await Promise.all(['loadCodeAssist', 'fetchAvailableModels'].map(
+      method => post(proxy.url + '/v1internal:' + method, '{}', false)));
+    expect(bootstrap.status).toBe(200);
+    expect(catalog.body.toString()).toContain('Saved Astra');
+  }, 9000);
 
   it('logs why the native model catalog is missing instead of failing silently', async () => {
     const upstream = await serve((request, response) => {

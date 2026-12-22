@@ -13,7 +13,7 @@ import {host,stateDir,signedIn,begin,finish,accessToken} from './auth.mjs';
 import {translate,sse,mapper,chatUsage} from './protocol.mjs';
 import {capabilities,applyPreference,preferenceStore} from './settings.mjs';
 import {message,resolveLocale,localizeErrorInfo,validationMessageKey} from './locales.mjs';
-const version='0.6.11',root=path.dirname(fileURLToPath(import.meta.url));
+const version='0.6.12',root=path.dirname(fileURLToPath(import.meta.url));
 const port=Number(process.env.BRIDGE_PORT||57334),origin=`http://127.0.0.1:${port}`;
 const prefs=preferenceStore(stateDir),catalogFile=path.join(stateDir,'catalog.json'),metricsFile=path.join(stateDir,'last-request.json');
 function readCache(file,fallback){try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch{return fallback;}}
@@ -131,7 +131,7 @@ export async function runChat(body,res,{probe=false,locale='zh-TW',parentId=null
     }
     if(!map.completed){const error=new Error('Inference did not complete');error.code='INCOMPLETE_RESPONSE';error.reason='stream_closed';throw error;}
     emptyRetries.finish(key,false);
-    record({...scope,id,parentId,skillReadStreak:trace.skillReadStreak,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:finishReason,cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
+    record({...scope,id,parentId,skillReadStreak:trace.skillReadStreak,deduplicatedReads:trace.deduplicatedReads,savedReadBytes:trace.savedReadBytes,outcome:'completed',httpStatus:200,upstreamStatus:trace.upstreamStatus,upstreamHeadersMs:trace.upstreamHeadersMs,firstSseMs:firstSse,reason:finishReason,cancelSource,model:body.model,effort:effective.effort,requestedTier:effective.tier,...metrics,completed:true,ttftMs:firstToken,durationMs:Date.now()-start,at:new Date().toISOString(),...(probe?{testReply:text.trim()==='BRIDGE_OK'?'BRIDGE_OK':'Unexpected response'}: {})});
     if(probe)return {message:message(text.trim()==='BRIDGE_OK'?'testPassed':'testDifferent',locale)};
     if(body.stream)res.end('data: [DONE]\n\n');else json(res,{id:'chatcmpl-bridge',object:'chat.completion',model:body.model,choices:[{index:0,message:{role:'assistant',content:text,...(calls.length?{tool_calls:calls}:{})},finish_reason:finishReason}],usage});
   }catch(error){

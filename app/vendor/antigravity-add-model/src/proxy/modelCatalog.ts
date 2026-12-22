@@ -209,7 +209,11 @@ export function mergeCloudCodeCatalog(upstream: unknown, entries: CatalogEntry[]
       }),
     };
   });
-  if (!attached)
-    (result.agentModelSorts as unknown[]).push({ displayName: 'Custom models', groups: [{ modelIds: ids }] });
+  // Desktop 2.41 can show an empty picker even when the models map is populated.
+  // Supply a usable default and the native picker group for a local-only catalog.
+  if (!attached) {
+    (result.agentModelSorts as unknown[]).push({ displayName: 'Recommended', groups: [{ modelIds: ids }] });
+    if (!result.defaultAgentModelId) result.defaultAgentModelId = ids[0];
+  }
   return result;
 }

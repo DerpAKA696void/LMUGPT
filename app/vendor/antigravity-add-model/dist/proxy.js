@@ -435,17 +435,20 @@ function hasSubagentTool(body) {
         false);
 }
 /** Forward the native model catalog and add saved models; any upstream failure lists saved models only. */
-function forwardCloudCodeCatalog(req, res, body, targetUrl) {
+const pickerDeadlineMs = 4000;
+function forwardCloudCodeCatalog(req, res, body, targetUrl, budgetMs = pickerDeadlineMs) {
     const parsedUrl = new URL(req.url, targetUrl);
     const fwdHeaders = forwardingHeaders(req.headers);
     fwdHeaders['host'] = parsedUrl.host;
     fwdHeaders['content-length'] = String(body.length);
     delete fwdHeaders['accept-encoding'];
     let responded = false;
+    let timer;
     const reply = (catalog = {}, failure) => {
         if (responded || res.headersSent || res.writableEnded || res.destroyed || res.socket?.destroyed)
             return;
         responded = true;
+        clearTimeout(timer);
         // Log the reason: otherwise a missing native list only shows up as a picker with saved models.
         if (failure) {
             electron_log_1.default.warn(`[Proxy] Native model catalog unavailable from ${parsedUrl.host} (${failure}); listing saved models only.`);
@@ -482,10 +485,17 @@ function forwardCloudCodeCatalog(req, res, body, targetUrl) {
         });
     });
     // Install before headers arrive: an upstream that never sends headers still gets a bounded fallback.
-    googleReq.setTimeout(30000, () => {
+    const expire = () => {
         reply({}, 'timed out');
         googleReq.destroy();
+    };
+    timer = setTimeout(expire, budgetMs);
+    res.once('close', () => {
+        clearTimeout(timer);
+        if (!responded)
+            googleReq.destroy();
     });
+    googleReq.setTimeout(budgetMs, expire);
     googleReq.on('error', (error) => reply({}, error.message));
     trackUpstream(googleReq);
     if (body.length > 0)
@@ -651,6 +661,12 @@ function forwardToGoogle(req, res, reqBody, nativeSubagent, cloudCodeOrigin) {
         method: req.method,
         headers: headers,
     };
+    // Only optional picker bootstrap data. Never fabricate account, quota or generation results.
+    const localPicker = shouldBufferAndModify &&
+        ['/v1internal:loadCodeAssist', '/v1internal:listExperiments'].includes(parsedUrl.pathname) &&
+        loadCustomModels().some((m) => m.apiUrl === 'http://127.0.0.1:57334/v1');
+    let bootstrapTimer;
+    let upstreamStatus = 0;
     let nativeResponse;
     const failForwarding = (status, message) => {
         if (stoppingProxy || res.destroyed || res.writableEnded || res.socket?.destroyed)
@@ -659,10 +675,29 @@ function forwardToGoogle(req, res, reqBody, nativeSubagent, cloudCodeOrigin) {
             res.destroy();
             return;
         }
+        if (localPicker && status >= 500 && !(upstreamStatus >= 400 && upstreamStatus < 500)) {
+            electron_log_1.default.warn(`[Proxy] ${parsedUrl.pathname} unavailable (${status}); continuing with local picker.`);
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end('{}');
+            return;
+        }
         res.writeHead(status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: { message } }));
     };
     const proxyReq = https.request(parsedUrl, options, (proxyRes) => {
+        if (localPicker) {
+            upstreamStatus = proxyRes.statusCode || 0;
+            if (res.writableEnded || res.destroyed || upstreamStatus >= 500) {
+                if (upstreamStatus >= 500)
+                    failForwarding(upstreamStatus, 'Bootstrap unavailable');
+                proxyRes.destroy();
+                return;
+            }
+            if (upstreamStatus >= 400)
+                clearTimeout(bootstrapTimer);
+            proxyRes.once('aborted', () => failForwarding(502, 'Bootstrap aborted'));
+            proxyRes.once('error', () => failForwarding(502, 'Bootstrap interrupted'));
+        }
         if (failoverEnabled &&
             (proxyRes.statusCode === 429 || proxyRes.statusCode === 403 || proxyRes.statusCode === 400)) {
             const chunks = [];
@@ -720,6 +755,8 @@ function forwardToGoogle(req, res, reqBody, nativeSubagent, cloudCodeOrigin) {
             const responseChunks = [];
             proxyRes.on('data', (chunk) => responseChunks.push(chunk));
             proxyRes.on('end', () => {
+                if (res.writableEnded || res.destroyed)
+                    return;
                 const fullResBody = Buffer.concat(responseChunks);
                 let text;
                 const encoding = proxyRes.headers['content-encoding'];
@@ -790,7 +827,17 @@ function forwardToGoogle(req, res, reqBody, nativeSubagent, cloudCodeOrigin) {
             proxyRes.pipe(res);
         }
     });
+    if (localPicker) {
+        bootstrapTimer = setTimeout(() => {
+            failForwarding(504, 'Bootstrap timed out');
+            proxyReq.destroy();
+        }, pickerDeadlineMs);
+        res.once('close', () => clearTimeout(bootstrapTimer));
+        res.once('finish', () => clearTimeout(bootstrapTimer));
+    }
     proxyReq.on('error', (err) => {
+        if (res.writableEnded)
+            return;
         electron_log_1.default.error('[Proxy] Google Forwarding Error:', err);
         if (nativeResponse) {
             nativeResponse.destroy(err);
@@ -1243,15 +1290,29 @@ function handleRequest(req, res) {
             // known route (for example after a proxy restart) a daily-tier account would be sent
             // to production and could lose its native models. A failed lookup keeps the old default.
             const controller = new AbortController();
-            const cancel = () => controller.abort();
+            const deadline = Date.now() + pickerDeadlineMs;
+            const timer = setTimeout(() => {
+                controller.abort();
+                if (res.destroyed || res.writableEnded || res.headersSent)
+                    return;
+                electron_log_1.default.warn('[Proxy] Catalog route timed out; listing saved models only.');
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify(customCloudCodeCatalog()));
+            }, pickerDeadlineMs);
+            const cancel = () => {
+                clearTimeout(timer);
+                controller.abort();
+            };
             res.once('close', cancel);
             void routing
                 .resolveForGeneration(req.headers, fullBody, controller.signal)
                 .catch(() => routing.resolve(req.headers))
                 .then((origin) => {
+                clearTimeout(timer);
                 res.off('close', cancel);
-                if (!res.destroyed && !res.writableEnded)
-                    forwardCloudCodeCatalog(req, res, fullBody, origin);
+                if (!controller.signal.aborted && !res.destroyed && !res.writableEnded) {
+                    forwardCloudCodeCatalog(req, res, fullBody, origin, Math.max(1, deadline - Date.now()));
+                }
             });
             return;
         }

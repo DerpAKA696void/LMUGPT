@@ -5,15 +5,21 @@ Use your account-authorized GPT models in the standalone Antigravity desktop app
 
 **Windows x64 · tested with Antigravity 2.37.0 · experimental independent integration.**
 
-**macOS preview (0.7.0-beta.3):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-arm64-0.7.0-beta.3.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-x64-0.7.0-beta.3.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.3/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable is 0.6.11.
+**macOS preview (0.7.0-beta.3):** [Apple Silicon / arm64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-arm64-0.7.0-beta.3.zip) · [Intel / x64](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.7.0-beta.3/LMUGPT-macOS-x64-0.7.0-beta.3.zip) · [Instructions and validation limits](https://github.com/DerpAKA696void/LMUGPT/blob/v0.7.0-beta.3/MACOS.md). Requires macOS 14+. Creates a separate Antigravity LMUGPT copy and stores authorization in Keychain. Ad-hoc signed, not Apple-notarized; end-user Antigravity/ChatGPT sign-in still needs validation. Windows stable is 0.6.12.
+
+## Windows 0.6.12
+
+The GPT picker falls back to saved models if the Google catalog fails or exceeds four seconds. With an enabled LMUGPT route, temporary loadCodeAssist and listExperiments failures can return empty metadata. Google features may be limited until the next successful refresh. Generation and quota responses are unchanged.
+
+Repeated large read_file results with identical arguments and text within one request now reference the earlier full result. Set LMUGPT_DEDUP_READS=0 before starting the bridge to disable this. Diagnostics report deduplicatedReads and savedReadBytes (raw text bytes, not billed tokens).
 
 ## Windows 0.6.11
 
-The installer recognizes the optional HTTP port argument introduced in Antigravity Desktop 2.40.0 and retains the 2.39.0 startup layout. Installation was also tested on 2.40.1 and 2.41.3. After an Antigravity update, rerun the installer to reapply the integration. Google API timeouts (HTTP 504) can still leave the model picker empty even when the local bridge is signed in.
+The installer recognizes the optional HTTP port argument introduced in Antigravity Desktop 2.40.0 and retains the 2.39.0 startup layout. Installation was also tested on 2.40.1 and 2.41.3. After an Antigravity update, rerun the installer to reapply the integration.
 
 ## Swarm safeguards in Windows 0.6.10
 
-After three consecutive batches of built-in Swarm guide reads following worker creation, LMUGPT adds a short reminder to reuse the guides. The model still receives the original history and tool results. The diagnostic field `skillReadStreak` counts these batches.
+After three consecutive batches of built-in Swarm guide reads following worker creation, LMUGPT adds a short reminder to reuse the guides. The diagnostic field `skillReadStreak` counts these batches.
 
 After two consecutive empty replies for an identical request in the same conversation within a minute, LMUGPT pauses that request for 60 seconds (HTTP 422, `EMPTY_RETRY_PAUSED`). Change the message or wait a minute to retry. This check keeps a bounded set of request fingerprints in memory. Changing the request, model settings or conversation can bypass the pause. Restarting the bridge clears it.
 
@@ -29,7 +35,7 @@ ChatGPT plan usage currently requires an **eligible ChatGPT Plus or Pro account*
 
 ## Download and install
 
-Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.11/LMUGPT-Setup-0.6.11.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
+Download the [Windows x64 installer](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.12/LMUGPT-Setup-0.6.12.exe) from [GitHub Releases](https://github.com/DerpAKA696void/LMUGPT/releases/latest). Source archives and SHA256 checksums are available on the same release page. The Customizations Marketplace listing is not yet approved. Save your Antigravity work before running the installer. Node.js is included. The installer checks compatibility and backs up the model integration. The executable is currently unsigned.
 
 Open **top-right menu → Plugins → LMUGPT**. Authorize your own ChatGPT account in the OpenAI login page, refresh models, and synchronize them into Antigravity. Choose a model labelled ChatGPT 訂閱 in the conversation model picker.
 
@@ -37,7 +43,7 @@ The repository root is an Antigravity plugin. A plugin-only installation require
 
 ## Uninstall / 解除安裝 (0.6.1)
 
-Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.11.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.11/LMUGPT-Uninstall-0.6.11.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
+Save your work and fully exit Antigravity. Open **Windows Settings → Apps → Installed apps → Let me use GPT (LMUGPT) → Uninstall**. You can also run [LMUGPT-Uninstall-0.6.12.exe](https://github.com/DerpAKA696void/LMUGPT/releases/download/v0.6.12/LMUGPT-Uninstall-0.6.12.exe) directly, including for an existing installer-based 0.6.0 installation. Review the two options, then click Uninstall. The interface follows Windows display language (English, Traditional Chinese or Simplified Chinese).
 
 The uninstaller removes LMUGPT's runtime, panel, Start menu shortcut and `models/chatgpt-plan-*` model entries. Local sign-in, settings and diagnostics are **retained by default** for reinstallation. Check the explicit data-deletion option to delete them permanently. This removes local credentials; it does not revoke account authorization on OpenAI's servers.
 

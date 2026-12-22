@@ -123,10 +123,12 @@ function requestModels(
     Buffer,
     console,
     process,
+    setTimeout,
+    clearTimeout,
   });
   fixture?.captureHandler(module.exports.handleRequest);
   const req = Object.assign(new EventEmitter(), { url, method: 'GET', headers: {} });
-  const res = { headersSent: false, writeHead: vi.fn(), end: vi.fn() };
+  const res = { once: vi.fn(), headersSent: false, writeHead: vi.fn(), end: vi.fn() };
   module.exports.handleRequest(req as http.IncomingMessage, res as unknown as http.ServerResponse);
   req.emit('end');
   expect(res.writeHead).toHaveBeenCalledWith(200, { 'Content-Type': 'application/json' });

@@ -22,9 +22,24 @@ export function skillReadStreak(messages){
 export function translate(body,diagnostic={}) {
   if (!body.model || !Array.isArray(body.messages)) throw new Error('Invalid chat request');
   const input = [];
+  // Per request only. Keep the full version whenever the file changes, including a revert.
+  const reads = new Map(), last = new Map();
+  diagnostic.deduplicatedReads = diagnostic.savedReadBytes = 0;
   for (const m of body.messages) {
     if (m.role === 'tool') {
-      input.push({type:'function_call_output',call_id:m.tool_call_id,output:typeof m.content==='string'?m.content:JSON.stringify(m.content)});
+      let output=typeof m.content==='string'?m.content:JSON.stringify(m.content);
+      const args=reads.get(m.tool_call_id);
+      reads.delete(m.tool_call_id);
+      if(args){
+        const previous=last.get(args);
+        if(typeof m.content!=='string'||output.length<2048) last.delete(args);
+        else if(previous?.text===output){
+          output='[read_file returned identical content. See the full result for call '+previous.id+'.]';
+          diagnostic.deduplicatedReads++;
+          diagnostic.savedReadBytes+=Buffer.byteLength(previous.text)-Buffer.byteLength(output);
+        }else last.set(args,{text:output,id:m.tool_call_id});
+      }
+      input.push({type:'function_call_output',call_id:m.tool_call_id,output});
       continue;
     }
     if (m.content) {
@@ -36,7 +51,12 @@ export function translate(body,diagnostic={}) {
       });
       input.push({role,content});
     }
-    for(const t of m.tool_calls||[]) input.push({type:'function_call',call_id:t.id,name:t.function.name,arguments:t.function.arguments});
+    for(const t of m.tool_calls||[]){
+      const {name,arguments:args}=t.function;
+      if(process.env.LMUGPT_DEDUP_READS!=='0' && m.role==='assistant' && name==='read_file' &&
+         typeof args==='string' && typeof t.id==='string' && /^[a-zA-Z0-9_-]{1,128}$/.test(t.id)) reads.set(t.id,args);
+      input.push({type:'function_call',call_id:t.id,name,arguments:args});
+    }
   }
   diagnostic.skillReadStreak=skillReadStreak(body.messages);
   if(diagnostic.skillReadStreak>=3){
