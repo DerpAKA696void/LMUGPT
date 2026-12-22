@@ -103,6 +103,23 @@ function serverFixture(source = vendorServer, defaults?: string) {
 }
 
 describe('vendor runtime adapter', () => {
+  const httpOption = "...(opts.httpServerPort !== undefined ? ['--http_server_port', String(opts.httpServerPort)] : [])";
+  const withPort = (spread: string) =>
+    sharedLsDefaults.replace("'--standalone'", "'--standalone', " + spread);
+  it('accepts the 2.40 optional HTTP port alongside the legacy conditional', () => {
+    const f = fixture({ 'dist/languageServer.js': sharedLsServer, 'dist/lsDefaults.js': withPort(httpOption) });
+    expect(f.plan().has('dist/languageServer.js')).toBe(true);
+  });
+  it.each([
+    httpOption.replace('String(', 'other('),
+    httpOption.replace('String(opts.httpServerPort)', 'String(opts.csrfToken)'),
+    httpOption.replace('--http_server_port', '--api_server_url'),
+    httpOption + ', ' + httpOption,
+  ])('rejects changed or repeated optional HTTP flags %s', (spread) => {
+    const f = fixture({ 'dist/languageServer.js': sharedLsServer, 'dist/lsDefaults.js': withPort(spread) });
+    expect(() => f.plan()).toThrow();
+  });
+
   it('inspects shared defaults without evaluating vendor code or editing the shared module', () => {
     const defaults = `throw new Error('must not execute');\n${sharedLsDefaults}`;
     const f = fixture({ 'dist/languageServer.js': sharedLsServer, 'dist/lsDefaults.js': defaults });

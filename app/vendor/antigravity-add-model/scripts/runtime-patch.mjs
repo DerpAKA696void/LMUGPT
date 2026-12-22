@@ -219,15 +219,25 @@ function validateSharedLsArgs(readVendorFile, serverTree, spread) {
     unsupported(defaultsFile, 'baseLsArgs must return a literal args array');
   const elements = helper.body.statements[0].expression.elements;
   const opts = helper.parameters[0].name.text;
-  // The only spread in the inspected helper is its optional legacy CSRF flag.
+  // 2.40 adds an optional HTTP listener. Match both the option and its exact encoding.
+  const seenOptions = new Set();
   for (const element of elements.filter(ts.isSpreadElement)) {
     const value = element.expression;
     const conditional = ts.isParenthesizedExpression(value) && value.expression;
+    const flag = conditional && ts.isConditionalExpression(conditional) &&
+      ts.isArrayLiteralExpression(conditional.whenTrue) && conditional.whenTrue.elements[0];
+    const port = flag && ts.isStringLiteral(flag) && flag.text === '--http_server_port';
+    const option = port ? 'httpServerPort' : 'csrfToken';
     const property = (node) =>
       ts.isPropertyAccessExpression(node) &&
       ts.isIdentifier(node.expression) &&
       node.expression.text === opts &&
-      node.name.text === 'csrfToken';
+      node.name.text === option;
+    const validValue = (node) => port
+      ? ts.isCallExpression(node) && ts.isIdentifier(node.expression) &&
+        node.expression.text === 'String' && !node.questionDotToken &&
+        node.arguments.length === 1 && property(node.arguments[0])
+      : property(node);
     if (
       !conditional ||
       !ts.isConditionalExpression(conditional) ||
@@ -239,12 +249,14 @@ function validateSharedLsArgs(readVendorFile, serverTree, spread) {
       !ts.isArrayLiteralExpression(conditional.whenTrue) ||
       conditional.whenTrue.elements.length !== 2 ||
       !ts.isStringLiteral(conditional.whenTrue.elements[0]) ||
-      conditional.whenTrue.elements[0].text !== '--csrf_token' ||
-      !property(conditional.whenTrue.elements[1]) ||
+      (!port && flag.text !== '--csrf_token') ||
+      seenOptions.has(option) ||
+      !validValue(conditional.whenTrue.elements[1]) ||
       !ts.isArrayLiteralExpression(conditional.whenFalse) ||
       conditional.whenFalse.elements.length
     )
       unsupported(defaultsFile, 'unrecognized spread in baseLsArgs');
+    seenOptions.add(option);
   }
   for (const [flag, constant] of [
     ['--api_server_url', 'LS_API_SERVER_URL'],
